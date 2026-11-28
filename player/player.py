@@ -17,17 +17,18 @@ SLOPE_DEPTH = 16                        # 발 중앙이 경사면 속으로 이�
 RECOIL_VY = (2 * GRAVITY * GUN_RECOIL_UP) ** 0.5 + GRAVITY * MAX_STEP / 2   # 뒤쪽은 나눠서 계산할 때 생기는 오차 보정
 RECOIL_TIME = 2 * RECOIL_VY / GRAVITY
 RECOIL_VX = GUN_RECOIL_BACK / RECOIL_TIME
-# 넘어져 누우면 몸이 그림 속에서 뒤로 18px(원본) 가 있음. 그 자리에서 일어나도록
-# 누울 때 실제 x를 그만큼 뒤로 옮기고, 일어나는 동안 프레임별로 그림을 보정해서 몸이 제자리에 있게 함
-LIE_BACK = 18
-GETUP_BODY_SHIFT = [18, 16, 4, -1, -2, 0]   # 일어나기 프레임별 (서 있을 때 몸 위치 - 그 프레임 몸 위치), 원본 px
+# 넘어진 자세(엉덩방아)가 그림 속에서 서 있을 때 몸 위치에서 벗어나 있으면, 그 자리에서 일어나도록
+# 주저앉을 때 실제 x를 그만큼 뒤로 옮기고, 일어나는 동안 프레임별로 그림을 보정함.
+# 지금 그림은 엉덩방아·일어나기를 제자리에서 그려서 보정이 필요 없음 (그림을 바꾸면 다시 재야 함)
+LIE_BACK = 0
+GETUP_BODY_SHIFT = [0, 0, 0, 0, 0, 0]       # 일어나기 프레임별 (서 있을 때 몸 위치 - 그 프레임 몸 위치), 원본 px
 
-# 넘어진 동작 프레임별로 실제 그려지는 몸의 범위 (왼쪽, 오른쪽, 위) - 셀 기준 원본 px, 오른쪽을 볼 때
-# 누운 몸은 서 있는 충돌 박스보다 훨씬 넓어서, 이 범위가 블록과 겹치지 않게 캐릭터를 밀어냄
+# 넘어진 동작 프레임별로 실제 그려지는 몸의 범위 (왼쪽, 오른쪽, 위) - 셀 기준 원본 px, 오른쪽을 볼 때 (먼지 제외)
+# 엉덩방아 자세는 다리를 앞으로 뻗어서 서 있는 충돌 박스보다 넓음. 이 범위가 블록과 겹치지 않게 캐릭터를 밀어냄
 BODY_BOX = {
-    'fall_height': [(51, 77, 47), (33, 74, 46), (18, 67, 50), (11, 58, 56), (8, 54, 65), (7, 53, 67)],
-    'fall':        [(39, 63, 47), (33, 66, 41), (17, 63, 41), (9, 55, 62), (8, 54, 65), (7, 53, 67)],
-    'getup':       [(7, 53, 67), (9, 55, 53), (28, 61, 47), (35, 63, 46), (38, 62, 42), (37, 60, 38)],
+    'fall_height': [(51, 77, 47), (39, 75, 45), (34, 73, 47), (34, 71, 52), (34, 70, 51), (32, 70, 51)],
+    'fall':        [(51, 77, 47), (39, 75, 45), (34, 73, 47), (34, 71, 52), (34, 70, 51), (32, 70, 51)],
+    'getup':       [(32, 70, 51), (39, 68, 50), (41, 68, 54), (42, 69, 51), (42, 68, 45), (37, 60, 38)],
 }
 BODY_BOTTOM_ROW = 84                        # 몸 범위의 아래쪽 = 발바닥 줄
 
@@ -43,8 +44,8 @@ SWORD_HEIGHT = 80              # 발에서 위로 닿는 높이 (px)
 
 class Player:
     def __init__(self, x, y):
-        main = load_image('asset/player/spritesheet_left.png')
-        extra = load_image('asset/player/player_extra_left.png')
+        main = load_image('asset/player/spritesheet_right.png')     # 오른쪽을 보는 그림 (왼쪽은 뒤집어 그림)
+        extra = load_image('asset/player/player_extra_right.png')
         self.anims = {
             'idle':        Anim(main, 0, 4, 6),
             'walk':        Anim(main, 1, 6, 10),
@@ -54,7 +55,7 @@ class Player:
             'gun':         Anim(main, 4, 7, 18, loop=False),
             'getup':       Anim(extra, 0, 6, 10, loop=False),
             'fall':        Anim(extra, 1, 6, 12, loop=False),
-            'fall_height': Anim(main, 8, 6, 12, loop=False),     # 높은 곳에서 떨어져 착지하며 뒤로 넘어짐
+            'fall_height': Anim(main, 8, 6, 12, loop=False),     # 높은 곳에서 떨어져 착지하며 엉덩방아
             'jump_sword':  Anim(extra, 2, 7, 20, loop=False, feet=[65, 65, 65, 65, 68, 68, 65]),
             'jump_gun':    Anim(extra, 3, 6, 18, loop=False, feet=[77, 74, 69, 65, 64, 66]),
         }
@@ -318,9 +319,9 @@ class Player:
             elif dy > 0 and prev_t <= b + 0.01:
                 self.y = b - PLAYER_H
                 self.vy = 0.0
-        if dy < 0 and not self.on_ground and self.body_rect() is not None:
-            # 넘어진 채 떨어지는 중: 충돌 박스 밖으로 나온 누운 몸이 블록 윗면을 지나치면 거기 착지
-            l, r = self.support_span()
+        if dy < 0 and not self.on_ground and self.wide_support(tilemap):
+            # 넘어진 채 경사 위로 떨어지는 중: 충돌 박스 밖으로 나온 몸이 블록 윗면을 지나치면 거기 착지
+            l, r = self.support_span(tilemap)
             tops = [t for t in self.flat_tops(tilemap, l, r, self.y, prev_b) if t <= prev_b + 0.01]
             if tops:
                 self.y = max(tops)
@@ -501,11 +502,17 @@ class Player:
                 self.vy = -abs(self.vx)             # 미끄러지던 속도 그대로 비스듬히 떨어짐
                 self.slide_fly = True
 
-    def support_span(self):
-        """발밑 땅을 찾을 가로 범위. 서 있으면 충돌 박스 폭, 넘어져 있으면 실제로 그려지는 누운 몸까지 포함"""
+    def wide_support(self, tilemap):
+        """넘어진 몸 전체 폭으로 발밑 땅을 찾을지: 넘어져 있고, 발 중앙이 경사면 위일 때만.
+        (경사 옆 블록에 몸이 조금만 걸쳐도 미끄러지지 않게. 평지에서는 충돌 박스 폭이라 한 칸 구멍으로도 빠짐)"""
+        return self.body_rect() is not None and (
+            self.on_slope or tilemap.floor_slope(self.x, self.y, TILE, TILE) is not None)
+
+    def support_span(self, tilemap):
+        """발밑 땅을 찾을 가로 범위. 보통은 충돌 박스 폭, wide_support면 실제로 그려지는 넘어진 몸까지 포함"""
         l, r = self.x - PLAYER_HALF_W, self.x + PLAYER_HALF_W
-        body = self.body_rect()
-        if body:
+        if self.wide_support(tilemap):
+            body = self.body_rect()
             l, r = min(l, body[0]), max(r, body[2])
         return l, r
 
@@ -522,8 +529,8 @@ class Player:
     def stand_on_flat(self, tilemap, slope_h):
         """경사면(높이 slope_h)에 붙기 전에, 몸 어느 부분이라도 평평한 땅에 걸쳐 있으면 그 땅 위에 섬.
         누워 있으면 누운 몸이 경사면 쪽으로 조금 파고들었어도(반 칸까지) 블록 위로 올려 줌"""
-        l, r = self.support_span()
-        lying = self.body_rect() is not None
+        l, r = self.support_span(tilemap)
+        lying = self.wide_support(tilemap)
         tops = self.flat_tops(tilemap, l, r, slope_h - 0.01, self.y + (TILE / 2 if lying else 1))
         if not tops:
             return False
@@ -550,8 +557,8 @@ class Player:
             under += [(rect, False) for rect in tilemap.ceiling_slope_tops_in(*feet)]
             # 넘어져 있으면 충돌 박스 밖으로 나온 누운 몸이 조금이라도 블록 윗면에 걸쳐도 땅 (착지는 move_y에서 같은 폭으로 함).
             # 윗면이 발 높이에 있는 평평한 땅만 (경사면 밑에 묻힌 블록이나 몸이 파고든 블록은 아님)
-            if self.body_rect() is not None:
-                l, r = self.support_span()
+            if self.wide_support(tilemap):
+                l, r = self.support_span(tilemap)
                 tops = self.flat_tops(tilemap, l, r, self.y - 1, self.y + 0.5)
                 under += [((l, top - TILE, r, top), False) for top in tops]
         if under and not self.on_ground:
@@ -707,6 +714,8 @@ class Player:
                 push_right = max(push_right, sr - l)       # 블록이 왼쪽에 있음 → 오른쪽으로
             else:
                 push_left = max(push_left, r - sl)         # 블록이 오른쪽에 있음 → 왼쪽으로
+        if push_right and push_left:
+            return              # 양쪽 벽에 다 끼어 있으면 (몸보다 좁은 구멍) 밀지 않음 - 좌우로 떨리지 않게
         push = push_right - push_left
         if push:
             self.x += push
