@@ -318,6 +318,18 @@ class Player:
             elif dy > 0 and prev_t <= b + 0.01:
                 self.y = b - PLAYER_H
                 self.vy = 0.0
+        if dy < 0 and not self.on_ground and self.body_rect() is not None:
+            # 넘어진 채 떨어지는 중: 충돌 박스 밖으로 나온 누운 몸이 블록 윗면을 지나치면 거기 착지
+            l, r = self.support_span()
+            tops = [t for t in self.flat_tops(tilemap, l, r, self.y, prev_b) if t <= prev_b + 0.01]
+            if tops:
+                self.y = max(tops)
+                impact = self.vy
+                self.vy = 0.0
+                self.on_ground = True
+                self.on_landed(impact, tilemap)
+                if self.vy > 0:
+                    return
         self.collide_slopes_y(dy, tilemap)
 
     # ---------------- 경사면 ----------------
@@ -454,9 +466,10 @@ class Player:
             self.on_slope = 0
             return
         # 경사면을 따라 내려가는 중이면 한 번에 움직인 만큼 아래까지 찾아서 붙음
-        # 평평한 블록 모서리에 몸 한쪽만 걸치고 발 중앙은 경사면 위면, 경사면으로 내려가 미끄러짐
         below = max(abs(self.vx) * step + 2, PLAYER_HALF_W + 1) if self.on_ground else 0.5
         hit = tilemap.floor_slope(self.x, self.y, below, SLOPE_DEPTH)
+        if hit and self.stand_on_flat(tilemap, hit[0]):
+            return          # 몸(누워 있으면 누운 몸)이 조금이라도 평평한 땅에 걸쳐 있으면 미끄러지지 않음
         if hit:
             self.y, up = hit
             if not self.on_slope:
@@ -488,6 +501,42 @@ class Player:
                 self.vy = -abs(self.vx)             # 미끄러지던 속도 그대로 비스듬히 떨어짐
                 self.slide_fly = True
 
+    def support_span(self):
+        """발밑 땅을 찾을 가로 범위. 서 있으면 충돌 박스 폭, 넘어져 있으면 실제로 그려지는 누운 몸까지 포함"""
+        l, r = self.x - PLAYER_HALF_W, self.x + PLAYER_HALF_W
+        body = self.body_rect()
+        if body:
+            l, r = min(l, body[0]), max(r, body[2])
+        return l, r
+
+    def flat_tops(self, tilemap, l, r, lo, hi):
+        """가로 l~r 아래에서 윗면 높이가 lo~hi 사이인 평평한 땅의 윗면 높이들
+        (경사면 밑에 묻힌 블록은 빼고, 윗면이 드러난 천장 경사 칸은 포함)"""
+        tops = []
+        for (bl, bb, br, bt), _ in tilemap.solids_in(l, lo - 1, r, hi):
+            if lo <= bt <= hi and tilemap.at(int(bl // TILE), int(bt // TILE)) not in FLOOR_SLOPES:
+                tops.append(bt)
+        tops += [t for _, t, _, _ in tilemap.ceiling_slope_tops_in(l, lo - 1, r, hi) if lo <= t <= hi]
+        return tops
+
+    def stand_on_flat(self, tilemap, slope_h):
+        """경사면(높이 slope_h)에 붙기 전에, 몸 어느 부분이라도 평평한 땅에 걸쳐 있으면 그 땅 위에 섬.
+        누워 있으면 누운 몸이 경사면 쪽으로 조금 파고들었어도(반 칸까지) 블록 위로 올려 줌"""
+        l, r = self.support_span()
+        lying = self.body_rect() is not None
+        tops = self.flat_tops(tilemap, l, r, slope_h - 0.01, self.y + (TILE / 2 if lying else 1))
+        if not tops:
+            return False
+        was_air = not self.on_ground and not self.on_slope
+        self.y = max(tops)
+        self.on_slope = 0
+        impact = self.vy
+        self.vy = 0.0
+        self.on_ground = True
+        if was_air:
+            self.on_landed(impact, tilemap)
+        return True
+
     def check_ground(self, tilemap):
         """발 바로 아래(1px 이내)에 땅이 있는지, 얼음인지 확인"""
         if self.on_slope:
@@ -499,6 +548,12 @@ class Player:
         if self.vy <= 0:
             # 천장 경사 칸([ ])의 평평한 윗면도 땅 (경사가 아닌 부분이라 서 있어도 미끄러지지 않음)
             under += [(rect, False) for rect in tilemap.ceiling_slope_tops_in(*feet)]
+            # 넘어져 있으면 충돌 박스 밖으로 나온 누운 몸이 조금이라도 블록 윗면에 걸쳐도 땅 (착지는 move_y에서 같은 폭으로 함).
+            # 윗면이 발 높이에 있는 평평한 땅만 (경사면 밑에 묻힌 블록이나 몸이 파고든 블록은 아님)
+            if self.body_rect() is not None:
+                l, r = self.support_span()
+                tops = self.flat_tops(tilemap, l, r, self.y - 1, self.y + 0.5)
+                under += [((l, top - TILE, r, top), False) for top in tops]
         if under and not self.on_ground:
             # 땅에 거의 닿은 채로 프레임이 끝난 경우에도 확실하게 착지 처리
             self.y = max(rect[3] for rect, _ in under)
