@@ -30,6 +30,6 @@ class Archer(Shooter):
         self.shots.append(Projectile('arrow', ox, oy, self.facing * ARROW_SPEED, 0))
 
     def alive_frame(self):
-        if self.act == 'rest':
-            return self.ROW_IDLE, 0                        # 쏜 뒤에는 서서 쉼
+        if self.act == 'rest' or (self.act == 'idle' and (self.stand_still or self.turn_wait > 0)):
+            return self.ROW_IDLE, 0                        # 쏜 뒤·끝에서 돌아서기 전·한 칸 자리에서는 서 있음
         return super().alive_frame()

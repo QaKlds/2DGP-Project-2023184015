@@ -1,7 +1,7 @@
 from pico2d import load_image
 
 from core.collision import overlap
-from config import CELL, SCALE, TILE, ENEMY_RESPAWN_TIME, ENEMY_KNOCK, ENEMY_HIT_INTERVAL
+from config import CELL, SCALE, TILE, ENEMY_RESPAWN_TIME, ENEMY_KNOCK, ENEMY_HIT_INTERVAL, PATROL_TURN_WAIT
 
 MOVE_FPS, DIE_FPS, RESPAWN_FPS = 10, 12, 10
 
@@ -19,6 +19,8 @@ class Enemy:
             Enemy.images[self.SHEET] = load_image(self.SHEET)
         self.sheet = Enemy.images[self.SHEET]
         self.spawn_x, self.spawn_y = x, y
+        self.stand_still = None    # 한 칸짜리 자리라 걷지 않고 서 있는지 (처음 움직일 때 맵을 보고 정함)
+        self.stand_facing = 1      # 한 칸 자리에서 바라볼 방향 (블록이 없는 쪽)
         self.reset()
 
     def reset(self):
@@ -26,6 +28,7 @@ class Enemy:
         self.hit_wait = 0.0        # 플레이어를 다시 때릴 수 있을 때까지 남은 시간
         self.x, self.y = self.spawn_x, self.spawn_y
         self.facing = 1
+        self.turn_wait = 0.0       # 끝에 닿아 돌아서기 전까지 서 있는 남은 시간
         self.state, self.t = 'alive', 0.0
 
     def is_alive(self):
@@ -52,23 +55,49 @@ class Enemy:
         self.move(dt, tilemap)
 
     def alive_frame(self):
-        """살아 있을 때 그릴 (줄, 프레임)"""
+        """살아 있을 때 그릴 (줄, 프레임). 서 있는 동안(끝에서 돌아서기 전·한 칸 자리)은 걷는 그림 첫 장으로 멈춤"""
+        if self.turn_wait > 0 or self.stand_still:
+            return self.ROW_MOVE, 0
         return self.ROW_MOVE, int(self.t * MOVE_FPS) % self.MOVE_FRAMES
 
+    def check_one_cell(self, tilemap):
+        """서 있는 칸 양옆으로 걸어갈 칸이 없으면(한 칸짜리 자리) True. 그때 바라볼 방향(블록이 없는 쪽)을 stand_facing에 정함.
+        양쪽 다 비어 있거나 다 막혀 있으면 처음 보던 방향 그대로. 처음 한 번만 계산"""
+        if self.stand_still is None:
+            c, b = int(self.spawn_x // TILE), int(round(self.spawn_y / TILE))
+
+            def walkable(col):
+                return not tilemap.is_solid(col, b) and tilemap.is_solid(col, b - 1)
+
+            self.stand_still = not (walkable(c - 1) or walkable(c + 1))
+            if self.stand_still:
+                left_open, right_open = not tilemap.is_solid(c - 1, b), not tilemap.is_solid(c + 1, b)
+                self.stand_facing = (-1 if left_open else 1) if left_open != right_open else self.facing
+        return self.stand_still
+
     def patrol(self, dt, tilemap, speed, half_w, height):
-        """좌우로 걷다가 앞이 벽이거나 땅이 끝나면 돌아섬 (고블린·궁수)"""
+        """좌우로 걷다가 앞이 벽이거나 땅이 끝나면 PATROL_TURN_WAIT초 서 있다가 돌아섬 (고블린·궁수).
+        한 칸짜리 자리면 걷지 않고 블록이 없는 쪽을 보고 서 있음"""
+        if self.check_one_cell(tilemap):
+            self.facing = self.stand_facing            # 리스폰해도 같은 방향을 봄
+            return
+        if self.turn_wait > 0:
+            self.turn_wait -= dt
+            if self.turn_wait <= 0:
+                self.turn_wait = 0.0
+                self.facing = -self.facing
+            return
+        prev_x = self.x
         self.x += self.facing * speed * dt
         front = self.x + self.facing * half_w
-        col = int(front // TILE)
-        # 몸 앞쪽 끝이 블록에 닿았는지 (머리 위에 떠 있는 발판은 상관없음)
-        blocked = bool(tilemap.solids_in(front - 1, self.y + 1, front + 1, self.y + height - 1))
+        # 몸 앞쪽 끝이 블록에 닿았는지. 한 칸 높이까지만 봄 (키가 한 칸보다 조금 커도 한 줄 높이 통로를 다닐 수 있게)
+        blocked = bool(tilemap.solids_in(front - 1, self.y + 1, front + 1, self.y + min(height, TILE) - 1))
         # 앞발 바로 아래에 땅이 없는지
         no_ground = not tilemap.solids_in(front - 1, self.y - 2, front + 1, self.y - 1)
         if blocked or no_ground:
-            # 앞이 막혔거나 낭떠러지면 돌아섬 (넘어간 만큼 되돌림)
-            edge = (col * TILE) if self.facing > 0 else ((col + 1) * TILE)
-            self.x = edge - self.facing * (half_w + 0.01)
-            self.facing = -self.facing
+            # 앞이 막혔거나 낭떠러지면 이번에 움직인 만큼 되돌리고 잠깐 서 있다가 돌아섬
+            self.x = prev_x
+            self.turn_wait = PATROL_TURN_WAIT
 
     # ---------------- 갱신 ----------------
     def update(self, dt, tilemap, player):

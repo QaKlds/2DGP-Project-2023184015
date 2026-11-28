@@ -8,9 +8,8 @@ GRASS = 2                    # 발을 타일 위쪽 잔디 속에 묻는 깊이 
 
 class Shooter(Enemy):
     """투사체를 쏘는 적의 공통 부분 (궁수·가고일·서리 마법사).
-    대기 → 조준(예고 동작) → 발사 → 휴식 → 대기 를 반복. 몸에 닿아도 피해 없음.
+    대기 → 조준(예고 동작) → 발사 → 휴식 → 대기 를 반복. 몸에 닿으면 고블린처럼 넘어지며 밀려남.
     쏜 투사체는 self.shots 에 담아 두면 게임 루프가 가져감"""
-    CONTACT_HIT = False
     ROW_IDLE, ROW_AIM, ROW_SHOOT, ROW_DIE, ROW_RESPAWN = 0, 1, 2, 3, 4
     IDLE_FRAMES, IDLE_FPS, AIM_FRAMES, SHOOT_FRAMES = 4, 5, 4, 3
     FOOT_ROW = ORIGIN_FOOT       # 그림 속 발바닥 아래 끝 (원본 px)
@@ -59,6 +58,9 @@ class Shooter(Enemy):
 
     # ---------------- 갱신 ----------------
     def think(self, dt, tilemap, player):
+        if self.stand_still is None and self.check_one_cell(tilemap):
+            # 한 칸짜리 자리면 처음(리스폰 때도) 블록이 없는 쪽을 봄
+            self.start_facing = self.facing = self.stand_facing
         self.act_t += dt
         if self.act == 'idle':
             self.move(dt, tilemap)
