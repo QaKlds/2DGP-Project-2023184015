@@ -3,8 +3,8 @@ from pico2d import load_image
 from core.collision import overlap
 from config import CELL, SCALE, TILE, HEIGHT, MINE_KNOCK, MINE_FLASH_TIME
 
-SHEET = 'asset/trap/mine_{style}.png'      # 구간 무늬별 지뢰 (위에서부터 평소/빨간 불/밝은 불/폭발)
-ROW_IDLE, ROW_BLINK, ROW_FLASH, ROW_EXPLODE = 0, 1, 2, 3
+SHEET = 'asset/trap/mine_{style}.png'      # 구간 무늬별 지뢰 (위에서부터 평소/빨간 불(안 씀)/밝은 불/폭발)
+ROW_IDLE, ROW_FLASH, ROW_EXPLODE = 0, 2, 3
 FLASH_FPS = 20
 EXPLODE_FRAMES, EXPLODE_FPS = 8, 14
 RESPAWN_TIME = 3.0           # 밟아서 터진 뒤 다시 생기기까지 (테스트용)
@@ -62,9 +62,7 @@ class Mine:
         if self.state in ('gone', 'removed'):
             return
         if self.state == 'armed':
-            # 평소엔 어두운 모습, 가끔 빨간 불이 깜빡임
-            row = ROW_BLINK if (self.t % 1.2) > 1.0 else ROW_IDLE
-            frame = int(self.t * 2) % 2
+            row, frame = ROW_IDLE, int(self.t * 2) % 2      # 평소엔 불이 꺼진 어두운 모습 (빨간 불 깜빡임 없음)
         elif self.state == 'flash':
             row, frame = ROW_FLASH, int(self.t * FLASH_FPS) % 2
         else:
