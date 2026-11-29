@@ -190,7 +190,7 @@ class TileMap:
             for col in range(int(l // TILE), int(r // TILE) + 1):
                 rect = self.tile_rect(col, row)
                 if rect and l < rect[2] and r > rect[0] and b < rect[3] and t > rect[1]:
-                    out.append((rect, self.at(col, row) in ICE))
+                    out.append((rect, self.at(col, row) in ICE or self.zone_at(row) == 'frozen'))
         for p in self.platforms:
             for rect, ice in p.solid_rects():
                 if l < rect[2] and r > rect[0] and b < rect[3] and t > rect[1]:
