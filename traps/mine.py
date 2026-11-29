@@ -1,10 +1,11 @@
 from pico2d import load_image
 
 from core.collision import overlap
-from config import CELL, SCALE, TILE, HEIGHT, MINE_KNOCK
+from config import CELL, SCALE, TILE, HEIGHT, MINE_KNOCK, MINE_FLASH_TIME
 
-SHEET = 'asset/trap/traps_right.png'
-ROW_IDLE, ROW_BLINK, ROW_EXPLODE = 7, 8, 9
+SHEET = 'asset/trap/mine_{style}.png'      # 구간 무늬별 지뢰 (위에서부터 평소/빨간 불/밝은 불/폭발)
+ROW_IDLE, ROW_BLINK, ROW_FLASH, ROW_EXPLODE = 0, 1, 2, 3
+FLASH_FPS = 20
 EXPLODE_FRAMES, EXPLODE_FPS = 8, 14
 RESPAWN_TIME = 3.0           # 밟아서 터진 뒤 다시 생기기까지 (테스트용)
 HALF_W, TRIGGER_H = 16, 18   # 밟았는지 / 칼·총알에 맞았는지 판정하는 범위
@@ -14,11 +15,13 @@ VIEW_MARGIN = CELL * SCALE   # 폭발 그림 크기만큼 여유를 두고 화�
 class Mine:
     """밟으면 바로 폭발하면서 플레이어를 날려버리는 지뢰.
     칼이나 총알로 없앨 수 있고(터지지만 피해 없음), 없앤 지뢰는 화면 밖으로 벗어나면 다시 생김"""
-    sheet = None
+    sheets = {}
 
-    def __init__(self, col, row):
-        if Mine.sheet is None:
-            Mine.sheet = load_image(SHEET)
+    def __init__(self, tilemap, col, row):
+        style = tilemap.style_at(col, row - 1)      # 밟고 있는 땅의 무늬에 맞춤
+        if style not in Mine.sheets:
+            Mine.sheets[style] = load_image(SHEET.format(style=style))
+        self.sheet = Mine.sheets[style]
         self.x = (col + 0.5) * TILE
         self.y = row * TILE              # 아래 칸 바닥의 윗면
         self.state = 'armed'
@@ -42,8 +45,10 @@ class Mine:
         self.t += dt
         if self.state == 'armed':
             if player.on_ground and overlap(self.rect(), player.hitbox()):
-                self.state, self.t = 'explode', 0.0
+                self.state, self.t = 'flash', 0.0      # 밟은 순간 밝은 불이 잠깐 켜졌다가 폭발
                 player.hit(*MINE_KNOCK, source_x=self.x)   # 보고 있는 방향 기준 뒤로 (넘어진 중이면 지뢰 반대쪽으로) 날아감
+        elif self.state == 'flash' and self.t >= MINE_FLASH_TIME:
+            self.state, self.t = 'explode', 0.0
         elif self.state == 'explode' and self.t >= EXPLODE_FRAMES / EXPLODE_FPS:
             self.state, self.t = 'gone', 0.0
         elif self.state == 'gone' and self.t >= RESPAWN_TIME:
@@ -60,9 +65,11 @@ class Mine:
             # 평소엔 어두운 모습, 가끔 빨간 불이 깜빡임
             row = ROW_BLINK if (self.t % 1.2) > 1.0 else ROW_IDLE
             frame = int(self.t * 2) % 2
+        elif self.state == 'flash':
+            row, frame = ROW_FLASH, int(self.t * FLASH_FPS) % 2
         else:
             row, frame = ROW_EXPLODE, min(EXPLODE_FRAMES - 1, int(self.t * EXPLODE_FPS))
         # 셀 안에서 지뢰 바닥이 중심보다 37px 아래에 있음.
         # 2px 더 내려서 타일 위쪽 투명한 잔디 끝부분 속에 묻히게 (캐릭터 발과 같은 높이)
-        Mine.sheet.clip_draw(frame * CELL, Mine.sheet.h - (row + 1) * CELL, CELL, CELL,
+        self.sheet.clip_draw(frame * CELL, self.sheet.h - (row + 1) * CELL, CELL, CELL,
                              self.x, self.y + (37 - 2) * SCALE - cam_y, CELL * SCALE, CELL * SCALE)

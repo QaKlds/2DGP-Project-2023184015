@@ -80,7 +80,7 @@ def play(hud, pause):
               for c0, c1, b, axis, lo, hi in tilemap.movers]
     tilemap.platforms = crumbles + movers
     lasers = [Laser(tilemap, *info) for info in tilemap.lasers]
-    mines = [Mine(*pos) for pos in tilemap.mines]
+    mines = [Mine(tilemap, *pos) for pos in tilemap.mines]
     shooters = [SHOOTER_CLASSES[ch](c, b, facing) for ch, c, b, facing in tilemap.shooters]
     enemies = [Goblin(*pos) for pos in tilemap.goblins] + [Bat(*info) for info in tilemap.bats] + shooters
     bullets = []
