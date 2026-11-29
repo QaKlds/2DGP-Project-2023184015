@@ -37,9 +37,12 @@ WALL = '|'             # 보이지 않는 벽 (탑 돌기둥 안쪽 경계. 막�
 # 45도 경사면 (asset/tiles/tiles_diag_*.png, 칸 번호 = 꽉 찬 모서리)
 #   /  바닥 경사: 오른쪽이 높음 (오른쪽 아래가 꽉 참)     \  바닥 경사: 왼쪽이 높음 (왼쪽 아래가 꽉 참)
 #   [  천장 경사: 오른쪽 아래가 비어 있음                  ]  천장 경사: 왼쪽 아래가 비어 있음
-FLOOR_SLOPES = {'/': 1, '\\': -1}       # 값 = 경사면이 올라가는 방향 (미끄러지는 방향은 반대)
+#   ^  삼각형 블록 (asset/tiles/tile_triangle_*_covered.png): 칸 가운데 위가 꼭짓점인 가파른 바닥 경사 두 개
+#      (왼쪽 반은 /, 오른쪽 반은 \ 와 같고 기울기는 두 배). 위에 설 수 없고 밟으면 바깥쪽으로 미끄러져 내려감
+PEAK = '^'
+FLOOR_SLOPES = {'/': 1, '\\': -1, PEAK: 0}   # 값 = 경사면이 올라가는 방향 (미끄러지는 방향은 반대). 삼각형은 x 위치로 정함 (slope_dir)
 CEIL_SLOPES = '[]'
-SLOPES = '/\\[]'
+SLOPES = '/\\[]' + PEAK
 DIAG_INDEX = {'\\': 0, '/': 1, '[': 2, ']': 3}
 LASER_CHARS = {
     'R': ('right', 'periodic'), 'L': ('left', 'periodic'),
@@ -129,6 +132,8 @@ class TileMap:
         self.diag_top_sheets = {style: load_image(f'asset/tiles/tiles_diag_{style}_top.png')
                                 for style in ('wood', 'brick', 'frozen', 'gold')
                                 if os.path.exists(f'asset/tiles/tiles_diag_{style}_top.png')}
+        self.peak_sheets = {style: load_image(f'asset/tiles/tile_triangle_{style}_covered.png')
+                            for style in ('wood', 'brick', 'frozen', 'gold')}
 
     @staticmethod
     def _move_range(lines, c0, c1, b, axis):
@@ -196,9 +201,19 @@ class TileMap:
     def slope_height(self, c, b, x):
         """바닥 경사 칸 (c, b)에서 x 위치의 경사면 높이 (칸 밖의 x는 칸 끝으로 맞춤)"""
         rel = min(max(x - c * TILE, 0), TILE)
-        if FLOOR_SLOPES[self.at(c, b)] > 0:
+        ch = self.at(c, b)
+        if ch == PEAK:
+            return b * TILE + TILE - 2 * abs(rel - TILE / 2)
+        if FLOOR_SLOPES[ch] > 0:
             return b * TILE + rel
         return b * TILE + TILE - rel
+
+    def slope_dir(self, c, b, x):
+        """바닥 경사 칸 (c, b)에서 x 위치의 경사면이 올라가는 방향 (1: 오른쪽이 높음, -1: 왼쪽이 높음)"""
+        ch = self.at(c, b)
+        if ch == PEAK:
+            return 1 if x - c * TILE < TILE / 2 else -1
+        return FLOOR_SLOPES[ch]
 
     def floor_slope(self, x, y, below, above=0.0):
         """x 위치에서 높이가 y-below ~ y+above 사이인 바닥 경사면 중 가장 높은 것: (높이, 올라가는 방향) 또는 None"""
@@ -208,7 +223,7 @@ class TileMap:
             if self.at(c, b) in FLOOR_SLOPES:
                 h = self.slope_height(c, b, x)
                 if y - below <= h <= y + above and (best is None or h > best[0]):
-                    best = (h, FLOOR_SLOPES[self.at(c, b)])
+                    best = (h, self.slope_dir(c, b, x))
         return best
 
     def slopes_in(self, l, b, r, t):
@@ -243,6 +258,8 @@ class TileMap:
         if ch not in SLOPES:
             return False
         rx, ry = x - c * TILE, y - b * TILE
+        if ch == PEAK:
+            return ry < TILE - 2 * abs(rx - TILE / 2)
         if ch == '/':
             return ry < rx
         if ch == '\\':
@@ -313,7 +330,9 @@ class TileMap:
     # ---------------- 그리기 ----------------
     def _pick(self, c, b, ch):
         # 블록 사이에 박힌 레이저 장치는 같은 블록으로 보고 이어지게 그림 (장치 주변에 끊긴 모서리가 안 생기게)
-        same = lambda cc, bb: self.at(cc, bb) == ch or (ch in BLOCKS and self.at(cc, bb) in TURRET + SLOPES)
+        # 삼각형 블록은 아랫변만 꽉 차 있어서, 바로 아래 블록하고만 이어짐
+        same = lambda cc, bb: self.at(cc, bb) == ch or (ch in BLOCKS and (
+            self.at(cc, bb) in TURRET + SLOPES.replace(PEAK, '') or (self.at(cc, bb) == PEAK and bb == b + 1)))
         up, down, left, right = same(c, b + 1), same(c, b - 1), same(c - 1, b), same(c + 1, b)
         if ch in FLOATS:
             if not left and not right:
@@ -359,6 +378,9 @@ class TileMap:
                     self._draw_half(c * TILE + TILE / 2, sy, self.sheets[self.zone_at(b)], DOT_SRC_END)
                 elif ch == POST:
                     self._draw_post(c, b, sy)
+                elif ch == PEAK:
+                    img = self.peak_sheets[self.style_at(c, b)]
+                    img.draw(c * TILE + TILE / 2, sy, TILE, TILE)
                 elif ch in SLOPES:
                     style = self.style_at(c, b)
                     open_side = b + 1 if ch in FLOOR_SLOPES else b - 1     # 경사면이 향하는 쪽 칸

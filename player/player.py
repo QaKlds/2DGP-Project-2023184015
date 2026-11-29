@@ -6,12 +6,13 @@ from config import (TICK, CELL, SCALE, FOOT_IN_CELL, PLAYER_HALF_W, PLAYER_H,
                     MOVE_SPEED, JUMP_SPEED, JUMP_CUT_SPEED, GRAVITY, MAX_FALL_SPEED,
                     ICE_ACCEL, ICE_FRICTION, ICE_EDGE_SPEED, ICE_LANDING_SPEED, INVINCIBLE_TIME, GUN_RECOIL_UP, GUN_RECOIL_BACK,
                     FALL_HEIGHT_SLIDE, SLOPE_SPEED, SLOPE_ACCEL, SLOPE_AIR_DECEL, KNOCK_BOUNCE_UP, KNOCK_SLIDE_DECEL, TILE)
-from core.tilemap import FLOOR_SLOPES, SLOPES
+from core.tilemap import FLOOR_SLOPES, SLOPES, PEAK
 
 KNOCKED = ('fall', 'fall_height', 'down', 'getup')     # 넘어져서 조작할 수 없는 상태
 MAX_STEP = TICK                         # 빠르게 떨어질 때 타일을 뚫지 않도록 나눠서 이동 (게임 계산 한 번 = 한 걸음)
 BLINK_RATE = 12                         # 무적일 때 1초에 깜빡이는 횟수 x2 (켜짐/꺼짐)
 SLOPE_DEPTH = 16                        # 발 중앙이 경사면 속으로 이만큼(px)까지 파고들면 위로 올려 줌 (더 깊으면 옆면에 막힘)
+SLOPE_SIDE_H = 20                       # 경사 밀어내기에서 몸 옆면을 확인하는 가장 낮은 높이 (발에서 위로 px)
 
 # 총 반동: 목표 높이까지 뜨는 속도와, 떴다 내려오는 시간 동안 목표 거리만큼 밀리는 속도
 RECOIL_VY = (2 * GRAVITY * GUN_RECOIL_UP) ** 0.5 + GRAVITY * MAX_STEP / 2   # 뒤쪽은 나눠서 계산할 때 생기는 오차 보정
@@ -68,6 +69,7 @@ class Player:
         self.on_ice = False
         self.from_ice = False          # 마지막으로 서 있던 땅이 얼음이었는지 (공중에서는 떠나기 직전 땅)
         self.on_slope = 0              # 서 있는 경사면이 올라가는 방향 (1: 오른쪽이 높음, -1: 왼쪽이 높음, 0: 경사면 아님)
+        self.wedged = False            # 경사면 골짜기에 끼어 미끄러지지 않고 서 있는 중 (내려갈 쪽이 막힘)
         self.invincible = 0.0          # 남은 무적 시간 (맞은 순간부터 INVINCIBLE_TIME 동안 다시 안 맞음)
         self.frozen = 0.0              # 얼음 구슬에 맞아 얼어붙은 남은 시간 (조작 불가, 동작 멈춤)
         self.frozen_pose = None        # 얼어붙은 순간의 (애니메이션, 프레임)
@@ -396,7 +398,8 @@ class Player:
             moved = False
             # 발 모서리는 발 가운데가 경사면 위·근처가 아닐 때만 봄 (경사 위에 서거나 내려앉는 중이면 원래 경사 처리가 맡음)
             over_slope = self.on_slope or tilemap.floor_slope(self.x, self.y, TILE, TILE)
-            heights = (20, PLAYER_H / 2 + 10, PLAYER_H - 1) if over_slope else (1, 20, PLAYER_H / 2 + 10, PLAYER_H - 1)
+            heights = ((SLOPE_SIDE_H, PLAYER_H / 2 + 10, PLAYER_H - 1) if over_slope
+                       else (1, SLOPE_SIDE_H, PLAYER_H / 2 + 10, PLAYER_H - 1))
             points = [(self.x + sx * PLAYER_HALF_W, self.y + h, h)
                       for sx in (-1, 1) for h in heights]
             points.append((self.x, self.y + PLAYER_H - 1, PLAYER_H - 1))
@@ -410,7 +413,17 @@ class Player:
                 rx, ry = px - c * TILE, py - b * TILE
                 prx, pry = rx - ddx, ry - ddy             # 직전 위치에서 이 점 (같은 칸 기준)
                 mx = my = 0.0
-                if h == 1 and ch in FLOOR_SLOPES and (ry < rx if ch == '/' else ry < TILE - rx):
+                if ch == PEAK:
+                    if ry >= TILE - 2 * abs(rx - TILE / 2):
+                        continue
+                    # 삼각형 블록 (왼쪽 비스듬한 면 x = ry/2, 오른쪽 비스듬한 면 x = TILE - ry/2)
+                    if pry <= 0:
+                        my = -ry                          # 평평한 아랫면으로 들어옴
+                    elif px > self.x or (px == self.x and rx < TILE / 2):
+                        mx = ry / 2 - rx                  # 몸 오른쪽(또는 가운데가 왼쪽 반)이 박힘: 왼쪽 면 밖으로
+                    else:
+                        mx = TILE - ry / 2 - rx           # 몸 왼쪽(또는 가운데가 오른쪽 반)이 박힘: 오른쪽 면 밖으로
+                elif h == 1 and ch in FLOOR_SLOPES and (ry < rx if ch == '/' else ry < TILE - rx):
                     # 발 모서리만 바닥 경사에 걸침 (몸 가운데는 경사 칸 밖): 몸 가운데가 있는 쪽으로 빼냄
                     mx = -rx if self.x < c * TILE else TILE - rx
                 elif ch == '/' and ry < rx:                 # 오른쪽 아래가 꽉 참 (비스듬한 면은 왼쪽 위를 봄)
@@ -465,12 +478,32 @@ class Player:
         """바닥 경사면에 닿으면 붙어서 미끄러지고, 경사면이 끝나면 미끄러지던 속도로 떨어짐"""
         if self.vy > 0:
             self.on_slope = 0
+            self.wedged = False
             return
         # 경사면을 따라 내려가는 중이면 한 번에 움직인 만큼 아래까지 찾아서 붙음
         below = max(abs(self.vx) * step + 2, PLAYER_HALF_W + 1) if self.on_ground else 0.5
         hit = tilemap.floor_slope(self.x, self.y, below, SLOPE_DEPTH)
         if hit and self.stand_on_flat(tilemap, hit[0]):
+            self.wedged = False
             return          # 몸(누워 있으면 누운 몸)이 조금이라도 평평한 땅에 걸쳐 있으면 미끄러지지 않음
+        if hit and self.slope_blocked(tilemap, hit):
+            # 미끄러져 내려갈 쪽이 막힘 (삼각형 블록과 벽·다른 경사 사이 골짜기): 미끄러지지 않고 그 자리에 섬 (점프로 빠져나감)
+            was_air = not self.on_ground
+            impact = self.vy
+            self.y = hit[0]
+            # 골짜기가 몸보다 좁으면 양옆 경사면에 몸 옆면이 걸친 높이에 섬 (경사 밀어내기와 서로 밀며 떨리지 않게)
+            for sx in (-1, 1):
+                side = tilemap.floor_slope(self.x + sx * PLAYER_HALF_W, self.y, 0, TILE)
+                if side:
+                    self.y = max(self.y, side[0] - SLOPE_SIDE_H + 0.5)
+            self.on_slope = 0
+            self.wedged = True
+            self.vx = self.vy = 0.0
+            self.on_ground = True
+            if was_air:
+                self.on_landed(impact, tilemap)
+            return
+        self.wedged = False
         if hit:
             self.y, up = hit
             if not self.on_slope:
@@ -501,6 +534,12 @@ class Player:
                 self.on_ground = False
                 self.vy = -abs(self.vx)             # 미끄러지던 속도 그대로 비스듬히 떨어짐
                 self.slide_fly = True
+
+    def slope_blocked(self, tilemap, hit):
+        """경사면(hit = (높이, 올라가는 방향))을 따라 내려갈 쪽 바로 옆 발 높이에 블록이나 다른 경사면이 있는지"""
+        h, up = hit
+        px, py = self.x - up * (PLAYER_HALF_W + 2), h + 2
+        return bool(tilemap.solids_in(px - 0.5, py - 0.5, px + 0.5, py + 0.5)) or tilemap.point_in_slope(px, py)
 
     def wide_support(self, tilemap):
         """넘어진 몸 전체 폭으로 발밑 땅을 찾을지: 넘어져 있고, 발 중앙이 경사면 위일 때만.
@@ -546,7 +585,7 @@ class Player:
 
     def check_ground(self, tilemap):
         """발 바로 아래(1px 이내)에 땅이 있는지, 얼음인지 확인"""
-        if self.on_slope:
+        if self.on_slope or (self.wedged and self.vy <= 0):
             self.on_ground, self.on_ice = True, False
             return
         # 발밑 확인 폭은 충돌 박스 폭과 똑같이 (다르면 블록 끝에 1px 걸쳤을 때 착지↔떨어짐을 반복하며 공중에 멈춤)
