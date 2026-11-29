@@ -30,6 +30,18 @@ class MovingPlatform:
         self.dir = 1 if self.hi - start >= start - self.lo else -1
         self.wait = 0.0
         self.t = 0.0
+        self.riders = []      # 올라탄 원거리 적과 발판 왼쪽 끝에서의 거리 (enemy, dx)
+
+    def carry(self, enemy):
+        """발판 위에 서 있는 적을 태움: 발판을 따라 움직이고, 리스폰도 발판 위 그 자리에서 함"""
+        self.riders.append((enemy, enemy.spawn_x - self.x))
+        enemy.carrier = self
+
+    def place(self, enemy):
+        """태운 적을 지금 발판 위 자기 자리로 옮김"""
+        for e, dx in self.riders:
+            if e is enemy:
+                e.x, e.y = self.x + dx, self.y
 
     def rect(self):
         return self.x, self.y - SOLID_H, self.x + self.width, self.y
@@ -65,6 +77,8 @@ class MovingPlatform:
                     and player.x + PLAYER_HALF_W > self.x and player.x - PLAYER_HALF_W < self.x + self.width):
                 riding = True
                 player.y = pos
+        for enemy, _ in self.riders:
+            self.place(enemy)
         if riding:
             # 올라탄 플레이어도 같이 움직임 (가로는 벽에 막힘)
             if self.axis == 'x':

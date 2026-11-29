@@ -82,6 +82,11 @@ def play(hud, pause):
     lasers = [Laser(tilemap, *info) for info in tilemap.lasers]
     mines = [Mine(tilemap, *pos) for pos in tilemap.mines]
     shooters = [SHOOTER_CLASSES[ch](c, b, facing) for ch, c, b, facing in tilemap.shooters]
+    # 움직이는 발판 바로 위에 놓인 원거리 적은 발판에 태움
+    for (ch, c, b, facing), shooter in zip(tilemap.shooters, shooters):
+        for mover, (c0, c1, mb, *_) in zip(movers, tilemap.movers):
+            if b == mb + 1 and c0 <= c <= c1:
+                mover.carry(shooter)
     enemies = [Goblin(*pos) for pos in tilemap.goblins] + [Bat(*info) for info in tilemap.bats] + shooters
     bullets = []
     projectiles = []          # 적이 쏜 화살·불덩이·얼음 구슬

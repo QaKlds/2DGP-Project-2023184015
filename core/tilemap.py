@@ -133,7 +133,8 @@ class TileMap:
     @staticmethod
     def _move_range(lines, c0, c1, b, axis):
         """발판 옆(좌우) 또는 위아래(첫 칸 기준)로 이어진 '_' 칸까지가 이동 범위. (범위 시작, 범위 끝) 반환
-        좌우: 발판 왼쪽 끝 칸이 갈 수 있는 열 범위 / 위아래: 발판이 갈 수 있는 줄 범위"""
+        좌우: 발판 왼쪽 끝 칸이 갈 수 있는 열 범위 / 위아래: 발판이 갈 수 있는 줄 범위
+        발판 바로 위에 올라탄 원거리 적(A/K/F) 칸은 범위를 끊지 않고 이어지는 칸으로 봄"""
         if axis == 'x':
             lo, hi = c0, c1
             while lo - 1 >= 0 and lines[b][lo - 1] == MOVE_RANGE:
@@ -144,7 +145,8 @@ class TileMap:
         lo = hi = b
         while lo - 1 >= 0 and lines[lo - 1][c0] == MOVE_RANGE:
             lo -= 1
-        while hi + 1 < len(lines) and lines[hi + 1][c0] == MOVE_RANGE:
+        while hi + 1 < len(lines) and (lines[hi + 1][c0] == MOVE_RANGE
+                                       or (hi + 1 == b + 1 and lines[hi + 1][c0] in SHOOTERS)):
             hi += 1
         return lo, hi
 

@@ -21,12 +21,15 @@ class Enemy:
         self.spawn_x, self.spawn_y = x, y
         self.stand_still = None    # 한 칸짜리 자리라 걷지 않고 서 있는지 (처음 움직일 때 맵을 보고 정함)
         self.stand_facing = 1      # 한 칸 자리에서 바라볼 방향 (블록이 없는 쪽)
+        self.carrier = None        # 올라타 있는 움직이는 발판 (있으면 그 발판을 따라 움직임)
         self.reset()
 
     def reset(self):
         """처음 자리로 되돌림 (리스폰할 때도 사용)"""
         self.hit_wait = 0.0        # 플레이어를 다시 때릴 수 있을 때까지 남은 시간
         self.x, self.y = self.spawn_x, self.spawn_y
+        if self.carrier:
+            self.carrier.place(self)       # 발판에 탄 적은 발판의 지금 자리에서 리스폰
         self.facing = 1
         self.turn_wait = 0.0       # 끝에 닿아 돌아서기 전까지 서 있는 남은 시간
         self.state, self.t = 'alive', 0.0
