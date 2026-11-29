@@ -1,6 +1,6 @@
 from pico2d import load_image
 
-from config import TILE, TILE_SRC, PLAYER_HALF_W, MOVING_SPEED, MOVING_PAUSE
+from config import TILE, TILE_SRC, PLAYER_HALF_W, MOVING_SPEED, MOVING_PAUSE, MOVING_FAST_SPEED, MOVING_FAST_ROWS
 
 SOLID_H = int(20 * TILE / TILE_SRC)     # 발판 그림은 칸 위쪽 20px(원본)만 차지하므로 충돌도 그만큼만
 ANIM_FPS = 4                            # 톱니가 돌고 화살표가 깜빡이는 속도
@@ -18,6 +18,7 @@ class MovingPlatform:
         self.sheet = MovingPlatform.sheets[style]
         self.width = (c1 - c0 + 1) * TILE
         self.axis = axis
+        self.speed = MOVING_FAST_SPEED if row in MOVING_FAST_ROWS else MOVING_SPEED
         self.ice = ice
         self.x, self.y = c0 * TILE, (row + 1) * TILE          # 발판 왼쪽 위 (윗면)
         if axis == 'x':
@@ -61,7 +62,7 @@ class MovingPlatform:
             return
         riding = self.carries(player)
         pos = self.x if self.axis == 'x' else self.y
-        new = pos + self.dir * MOVING_SPEED * dt
+        new = pos + self.dir * self.speed * dt
         if new >= self.hi or new <= self.lo:
             new = min(self.hi, max(self.lo, new))
             self.dir = -self.dir

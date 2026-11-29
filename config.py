@@ -70,6 +70,8 @@ CRUMBLE_RESPAWN_TIME = 3.0    # 부서진 뒤 다시 생기기 시작할 때까�
 # 움직이는 발판 (맵에 표시한 범위 안을 좌우 또는 위아래로 왕복, 올라탄 플레이어를 함께 옮김)
 MOVING_SPEED = 120            # 이동 속도 (px/s)
 MOVING_PAUSE = 0.5            # 범위 끝에서 멈춰 있는 시간 (초)
+MOVING_FAST_SPEED = MOVING_SPEED * 2    # 빠른 발판 이동 속도 (px/s)
+MOVING_FAST_ROWS = {254, 316}      # 빠르게 움직이는 발판이 있는 줄 (맵 파일 줄 번호, 0 = 맨 아래. 맵을 위아래로 고치면 같이 바꿔야 함)
 
 # 피격
 FALL_HEIGHT_SLIDE = 54        # 높은 곳에서 떨어져 넘어질 때 뒤로 미끄러지는 거리 (px)
