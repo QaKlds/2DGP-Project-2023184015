@@ -1,7 +1,8 @@
 from pico2d import (load_image, SDL_KEYDOWN, SDL_KEYUP,
                     SDLK_LEFT, SDLK_RIGHT, SDLK_UP, SDLK_TAB, SDLK_z, SDLK_x)
 
-from core.anim import Anim
+from core.anim import Anim, STAND_FOOT_ROW
+from player.ice_case import IceCase
 from config import (TICK, CELL, SCALE, FOOT_IN_CELL, PLAYER_HALF_W, PLAYER_H,
                     MOVE_SPEED, JUMP_SPEED, JUMP_CUT_SPEED, GRAVITY, MAX_FALL_SPEED,
                     ICE_ACCEL, ICE_FRICTION, ICE_EDGE_SPEED, ICE_LANDING_SPEED, INVINCIBLE_TIME, GUN_RECOIL_UP, GUN_RECOIL_BACK,
@@ -63,6 +64,7 @@ class Player:
         self.invincible = 0.0          # 남은 무적 시간 (맞은 순간부터 INVINCIBLE_TIME 동안 다시 안 맞음)
         self.frozen = 0.0              # 얼음 구슬에 맞아 얼어붙은 남은 시간 (조작 불가, 동작 멈춤)
         self.frozen_pose = None        # 얼어붙은 순간의 (애니메이션, 프레임)
+        self.ice = IceCase()           # 얼어 있는 동안 몸을 감싸는 얼음 그림
         self.slide_fly = False         # 경사면·얼음 끝에서 미끄러지던 속도로 날아가는 중 (착지할 때까지 조작 불가, 가로 속도가 천천히 줄어듦)
         self.slide_decel = 0.0         # 높은 곳에서 떨어져 넘어질 때 미끄러짐 감속
         self.recoil = 0.0              # 총 반동으로 밀려나는 남은 시간
@@ -145,6 +147,7 @@ class Player:
             return
         if self.frozen <= 0:
             self.frozen_pose = self.current_frame()
+            self.ice.start()
         self.frozen = max(self.frozen, time)
         self.recoil = 0.0
 
@@ -194,6 +197,8 @@ class Player:
             self.frozen = max(0.0, self.frozen - dt)    # 얼어 있는 동안 동작 시간이 흐르지 않음
         else:
             self.t += dt
+        if self.frozen_pose:
+            self.ice.update(dt, self, *self.frozen_draw_pos(0))   # 풀렸으면 (시간이 다 됐거나 맞아서) 그 자리에서 얼음이 깨짐
         self.invincible = max(0.0, self.invincible - dt)
         direction = self.right - self.left
         self.check_gun_fire()
@@ -770,12 +775,20 @@ class Player:
             return 0
         return self.facing * shift * SCALE
 
-    def draw(self, cam_y):
-        if self.invincible > 0 and int(self.invincible * BLINK_RATE) % 2:
-            return                                  # 무적 시간 동안 깜빡임
-        anim, frame = self.frozen_pose if self.frozen > 0 else self.current_frame()
+    def frozen_draw_pos(self, cam_y):
+        """얼어붙은 자세 그림을 그리는 자리 = 얼음을 덧그리는 자리 (공중 자세는 그림 속 발 높이만큼 내림)"""
+        anim, frame = self.frozen_pose
         cy = self.y + (CELL // 2 - FOOT_IN_CELL) * SCALE - cam_y
-        anim.draw(frame, self.x + self.body_shift(frame), cy, self.facing)
+        return self.x + self.body_shift(frame), cy - (STAND_FOOT_ROW - anim.feet[frame]) * SCALE
+
+    def draw(self, cam_y):
+        if not (self.invincible > 0 and int(self.invincible * BLINK_RATE) % 2):     # 무적 시간 동안 깜빡임
+            anim, frame = self.frozen_pose if self.frozen > 0 else self.current_frame()
+            cy = self.y + (CELL // 2 - FOOT_IN_CELL) * SCALE - cam_y
+            anim.draw(frame, self.x + self.body_shift(frame), cy, self.facing)
+            if self.frozen > 0:
+                self.ice.draw_frozen(self.frozen, *self.frozen_draw_pos(cam_y), self.facing, self.carrying)
+        self.ice.draw_shatter(cam_y)                # 풀리며 깨진 얼음 조각 (맞아서 깜빡이는 중에도 보임)
 
 
 # 동작별 (장 수, 초당 장 수, 반복, 발 보정). feet: 프레임별 발바닥 위치 (공중 동작만, 스프라이트를 바꾸면 다시 재야 함)

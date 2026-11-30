@@ -1,7 +1,7 @@
 from pico2d import load_image
 
 from core.collision import overlap
-from config import CELL, SCALE, TILE, HEIGHT, MINE_KNOCK, MINE_FLASH_TIME
+from config import CELL, SCALE, TILE, HEIGHT, MINE_KNOCK, MINE_FLASH_TIME, MINE_FREEZE_TIME
 
 SHEET = 'asset/trap/mine_{style}.png'      # 구간 무늬별 지뢰 (위에서부터 평소/빨간 불(안 씀)/밝은 불/폭발)
 ROW_IDLE, ROW_FLASH, ROW_EXPLODE = 0, 2, 3
@@ -14,6 +14,7 @@ VIEW_MARGIN = CELL * SCALE   # 폭발 그림 크기만큼 여유를 두고 화�
 
 class Mine:
     """밟으면 바로 폭발하면서 플레이어를 날려버리는 지뢰.
+    얼음 구간 지뢰는 터지지 않고 밟은 플레이어를 얼려 버린 뒤 사라짐.
     칼이나 총알로 없앨 수 있고(터지지만 피해 없음), 없앤 지뢰는 화면 밖으로 벗어나면 다시 생김"""
     sheets = {}
 
@@ -22,6 +23,7 @@ class Mine:
         if style not in Mine.sheets:
             Mine.sheets[style] = load_image(SHEET.format(style=style))
         self.sheet = Mine.sheets[style]
+        self.freezes = tilemap.zone_at(row - 1) == 'frozen'     # 얼음 구간 지뢰
         self.x = (col + 0.5) * TILE
         self.y = row * TILE              # 아래 칸 바닥의 윗면
         self.state = 'armed'
@@ -46,9 +48,12 @@ class Mine:
         if self.state == 'armed':
             if player.on_ground and overlap(self.rect(), player.hitbox()):
                 self.state, self.t = 'flash', 0.0      # 밟은 순간 밝은 불이 잠깐 켜졌다가 폭발
-                player.hit(*MINE_KNOCK, source_x=self.x)   # 보고 있는 방향 기준 뒤로 (넘어진 중이면 지뢰 반대쪽으로) 날아감
+                if self.freezes:
+                    player.freeze(MINE_FREEZE_TIME)    # 얼음 구간: 날아가지 않고 그 자리에서 얼어붙음
+                else:
+                    player.hit(*MINE_KNOCK, source_x=self.x)   # 보고 있는 방향 기준 뒤로 (넘어진 중이면 지뢰 반대쪽으로) 날아감
         elif self.state == 'flash' and self.t >= MINE_FLASH_TIME:
-            self.state, self.t = 'explode', 0.0
+            self.state, self.t = ('gone' if self.freezes else 'explode'), 0.0    # 얼음 구간 지뢰는 폭발 없이 사라짐
         elif self.state == 'explode' and self.t >= EXPLODE_FRAMES / EXPLODE_FPS:
             self.state, self.t = 'gone', 0.0
         elif self.state == 'gone' and self.t >= RESPAWN_TIME:
