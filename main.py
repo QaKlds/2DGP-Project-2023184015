@@ -30,6 +30,7 @@ from ui.pause import PauseMenu
 from ui.title import TitleScreen
 from ui.end_screen import EndScreen
 from ui.fade import Fade
+from ui.door_hint import DoorHint
 
 # ---------------------------------------------------------------
 # 시작화면: ↑↓ 또는 마우스로 고르고 Enter / Z / 클릭으로 결정 (START = 게임 시작, QUIT·ESC = 종료)
@@ -114,6 +115,7 @@ def play(hud, pause, end_screen):
     outside = Outside(tilemap.rows)     # 탑 밖 (게임 시작 장소, 높이는 탑과 같음)
     inside = False                      # 지금 탑 안에 있는지
     fade = Fade()                       # 문을 드나들 때 어두워졌다 밝아짐 (그동안 게임 계산 멈춤)
+    door_hint = DoorHint()              # 문 앞에 서면 머리 위에 뜨는 Z 말풍선
     player = Player(*outside.spawn)
     # 부서지는·움직이는 발판 (구역 무늬를 따르고, 얼음 구역에서는 미끄러움). 타일맵 충돌 확인에 함께 들어감
     crumbles = [CrumblePlatform(c0, c1, b, tilemap.zone_at(b), tilemap.zone_at(b) == 'frozen')
@@ -146,6 +148,10 @@ def play(hud, pause, end_screen):
         if ending and ending.carrying():
             p.carry_princess()
         return p
+
+    def door_y():
+        """지금 장면(탑 안 / 탑 밖)의 문 앞 바닥 높이"""
+        return door_floor(tilemap) if inside else OUTSIDE_GROUND
 
     def go_through_door():
         """화면이 가장 어두울 때: 문 반대편(탑 안 1층 / 탑 밖)의 문 앞으로 옮김. 들고 있던 무기는 유지"""
@@ -197,7 +203,7 @@ def play(hud, pause, end_screen):
                 inside = False
                 camera.snap(player.y)
                 play_time = 0.0
-            elif e.type == SDL_KEYDOWN and e.key == SDLK_z and at_door(player, door_floor(tilemap) if inside else OUTSIDE_GROUND):
+            elif e.type == SDL_KEYDOWN and e.key == SDLK_z and at_door(player, door_y()):
                 player.left = player.right = False
                 fade.start(go_through_door)             # 문 앞에서는 칼 대신 문으로 드나듦
             elif e.type == SDL_KEYDOWN and e.key in TELEPORT_KEYS:
@@ -220,6 +226,7 @@ def play(hud, pause, end_screen):
                 continue
             if not (ending and ending.started):
                 play_time += TICK                       # 엔딩이 시작되면 시간 멈춤 (계속하기 뒤에도)
+            door_hint.update(TICK, at_door(player, door_y()))
             if not inside:
                 tilemap.walls_open = False
                 player.update(TICK, outside.tilemap)    # 탑 밖: 땅 위를 걷기만 함 (꼭대기에서 뛰어내렸으면 떨어짐)
@@ -306,6 +313,7 @@ def play(hud, pause, end_screen):
                 if princess and not (ending and ending.carrying()):
                     princess.draw(cam)                  # 계속하기 뒤에는 플레이어 그림 속에 안겨 있음
                 player.draw(cam)
+            door_hint.draw(player, cam)
             if player.frozen > 0:
                 Projectile.draw_frost(player.x, player.y + PLAYER_H / 2, get_time(), cam)
             for proj in projectiles:
@@ -318,6 +326,7 @@ def play(hud, pause, end_screen):
             pavilion.draw(cam)                          # 탑 밖에서도 꼭대기 정자가 성가퀴 뒤로 보임
             outside.draw(cam)
             player.draw(cam)
+            door_hint.draw(player, cam)
             if player.frozen > 0:
                 Projectile.draw_frost(player.x, player.y + PLAYER_H / 2, get_time(), cam)
             height_m = (player.y - OUTSIDE_GROUND) / TILE
