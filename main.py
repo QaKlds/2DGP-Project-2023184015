@@ -37,16 +37,16 @@ from ui.end_screen import EndScreen
 # ---------------------------------------------------------------
 
 # 탑 구간마다 배경 한 장 (화면 가운데 높이가 속한 구간의 배경을 그림)
-BACKGROUNDS = {'wood': 'asset/bg_low.png', 'brick': 'asset/bg_mid.png',
-               'frozen': 'asset/bg_high.png', 'gold': 'asset/bg_top.png'}
+BACKGROUNDS = ['asset/bg_sky_day.png', 'asset/bg_sky_sunset.png', 'asset/bg_sky_night.png']   # 탑을 높이로 똑같이 나눠 아래부터 차례로
 TELEPORT_KEYS = {SDLK_0: 0, SDLK_1: 100, SDLK_2: 200, SDLK_3: 300, SDLK_4: 400,
                  SDLK_5: 500, SDLK_6: 574, SDLK_7: 700, SDLK_8: 800, SDLK_9: 900}     # 숫자 키 → 순간이동할 줄 (6 = 꼭대기 아래 574줄 블록)
 SHOOTER_CLASSES = {'A': Archer, 'K': Gargoyle, 'F': FrostMage}  # 맵 글자 → 원거리 적
 
 
 def draw_background(images, cam_y, tilemap):
-    # 화면 가운데 줄이 속한 구간(나무/벽돌/얼음/금)의 배경. 320px 이미지를 화면 너비에 맞춰 늘려 그림
-    img = images[tilemap.zone_at(int((cam_y + HEIGHT / 2) // TILE))]
+    # 탑을 높이로 배경 수만큼 똑같이 나눠, 화면 가운데 줄이 속한 부분의 배경. 320px 이미지를 화면 너비에 맞춰 늘려 그림
+    row = int((cam_y + HEIGHT / 2) // TILE)
+    img = images[max(0, min(len(images) - 1, row * len(images) // tilemap.rows))]
     img.draw(WIDTH / 2, HEIGHT / 2, WIDTH, WIDTH)
 
 
@@ -76,7 +76,7 @@ def play(hud, pause, end_screen):
     hud(최고기록)와 pause·end_screen(메뉴 그림)은 판이 바뀌어도 이어서 쓰도록 밖에서 받음"""
     hide_cursor()
     tilemap = TileMap(ROOM_MAP, ROOM_ZONES)
-    backgrounds = {zone: load_image(p) for zone, p in BACKGROUNDS.items()}
+    backgrounds = [load_image(p) for p in BACKGROUNDS]
     tower = Tower()
     player = Player(*tilemap.start)
     # 부서지는·움직이는 발판 (구역 무늬를 따르고, 얼음 구역에서는 미끄러움). 타일맵 충돌 확인에 함께 들어감
