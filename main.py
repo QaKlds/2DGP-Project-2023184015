@@ -1,4 +1,6 @@
 from pico2d import *
+import pico2d.pico2d
+from sdl2 import SDL_SetWindowFullscreen, SDL_WINDOW_FULLSCREEN_DESKTOP, SDL_RenderSetLogicalSize
 
 from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME,
                     DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND,
@@ -137,6 +139,7 @@ def play(hud, pause, end_screen):
             if b == mb + 1 and c0 <= c <= c1:
                 mover.carry(shooter)
     princess = Princess(*tilemap.princess) if tilemap.princess else None
+    goal_m = (princess.y - tilemap.start[1]) / TILE if princess else None     # 공주가 선 꼭대기 바닥까지 높이 (HUD 진행률 100%)
     elevator = next((m for m in movers if m.is_ending_lift()), None)
     ending = Ending(elevator, princess) if elevator and princess else None
     enemies = [Goblin(*pos) for pos in tilemap.goblins] + [Bat(*info) for info in tilemap.bats] + shooters
@@ -385,7 +388,7 @@ def play(hud, pause, end_screen):
 
         # 왼쪽 위 HUD: 경과 시간, 시작 바닥부터 지금 발 높이 (1칸 = 1m)
         hud.record(height_m)
-        hud.draw(play_time, height_m, player.weapon)
+        hud.draw(play_time, height_m, player.weapon, goal_m)
         if ending and ending.panel_open():
             end_screen.draw(play_time)
         fade.draw()
@@ -394,8 +397,18 @@ def play(hud, pause, end_screen):
         update_canvas()
 
 
+def open_window():
+    """게임 창을 엶. FULLSCREEN이면 모니터를 꽉 채우는 테두리 없는 창 (진짜 전체화면이 아니라 Alt+Tab이 빠름).
+    게임은 언제나 WIDTH x HEIGHT 좌표로 그리고, 창 크기에 맞춰 비율 그대로 늘려 보여 줌 (남는 곳은 검은 띠)"""
+    open_canvas(WIDTH, HEIGHT)
+    if FULLSCREEN:
+        window = pico2d.pico2d.window
+        SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP)
+        SDL_RenderSetLogicalSize(pico2d.pico2d.renderer, WIDTH, HEIGHT)
+
+
 def main():
-    open_canvas(WIDTH, HEIGHT, full=FULLSCREEN)
+    open_window()
     hud = Hud()               # 최고기록은 게임을 켜 둔 동안 유지
     pause = PauseMenu()
     end_screen = EndScreen(hud)
