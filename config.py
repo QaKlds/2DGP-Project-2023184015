@@ -17,18 +17,23 @@ TILE_SRC = 32                       # 타일 원본 크기
 TILE = int(TILE_SRC * SCALE)        # 화면에 그려지는 타일 크기 (48px)
 
 # 탑: 320px 조각을 5배(1600px)로 그려서 화면 가운데에 세우고, 플레이어는 탑 안쪽 28칸에서만 움직임
-TOWER_DIR = 'asset/tower/tower_re'
+TOWER_DIR = 'asset/tower'
 TOWER_SCALE = 5
 TOWER_PIECE = 320                   # 탑 조각 원본 크기 (양옆 기둥 24px + 안쪽 272px)
 TOWER_PILLAR = 24                   # 기둥 원본 폭
 TOWER_INNER_COL = 6                 # 탑 안쪽이 시작하는 맵 칸 (6~33칸이 안쪽 28칸)
 TOWER_INNER_COLS = 28               # 안쪽 칸 수 (안쪽 1360px 중 1344px, 남는 8px씩은 기둥 옆 여백)
 # 아래부터 쌓는 탑 조각 24개 (1개 = 33.3줄, 합쳐서 800줄).
-# 구간 무늬가 바뀌는 높이: 연결 조각 그림 기준 나무→벽돌 226줄, 벽돌→얼음 393줄, 얼음→금 559줄. 꼭대기 문은 767줄 바닥 위
-TOWER_PIECES = (['tower_bottom'] + ['tower_wood'] * 5 + ['tower_trans_wood_brick']
-                + ['tower_brick'] * 4 + ['tower_trans_brick_frozen']
-                + ['tower_frozen'] * 4 + ['tower_trans_frozen_gold']
-                + ['tower_gold'] * 6 + ['tower_top'])
+# 구간 무늬가 바뀌는 높이: 연결 조각 그림 기준 나무→벽돌 216줄, 벽돌→얼음 383줄, 얼음→금 549줄 (연결 조각 가운데)
+# 무늬마다 그림이 a/b/c 세 가지라 a→b→c 순서로 돌려 가며 쌓음 (같은 그림이 붙어 나오지 않게)
+def _variants(style, count):
+    return [f'tower_{style}_{"abc"[i % 3]}' for i in range(count)]
+
+
+TOWER_PIECES = (['tower_bottom'] + _variants('wood', 5) + ['tower_trans_wood_brick']
+                + _variants('brick', 4) + ['tower_trans_brick_frozen']
+                + _variants('frozen', 4) + ['tower_trans_frozen_gold']
+                + _variants('gold', 6) + ['tower_top'])
 
 # 화면 왼쪽 위 HUD (시간 / 높이 패널). 값은 원본 px (asset/hud/hud.json 참고)
 HUD_SCALE = 2                 # 원본 패널 128x32 → 화면 256x64

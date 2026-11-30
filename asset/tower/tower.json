@@ -1,0 +1,18 @@
+{
+  "size": [
+    320,
+    320
+  ],
+  "note": "each style has three variants (_a/_b/_c), stacked a->b->c repeating; transition pieces change style in the middle (ledge at y 161-169 from the top)",
+  "stackFromBottomToTop": [
+    "tower_bottom",
+    "tower_wood_a/b/c (repeat)",
+    "tower_trans_wood_brick",
+    "tower_brick_a/b/c (repeat)",
+    "tower_trans_brick_frozen",
+    "tower_frozen_a/b/c (repeat)",
+    "tower_trans_frozen_gold",
+    "tower_gold_a/b/c (repeat)",
+    "tower_top"
+  ]
+}
