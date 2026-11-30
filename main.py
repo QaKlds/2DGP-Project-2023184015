@@ -1,7 +1,7 @@
 from pico2d import *
 
 from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME,
-                    DOOR_X, DOOR_HALF_W, DOOR_MAX_Y, OUTSIDE_GROUND)
+                    DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND)
 from level_data import ROOM_MAP, ROOM_ZONES      # 예전 맵은 TEST_MAP, TEST_ZONES
 from core.camera import Camera
 from core.collision import overlap
@@ -54,10 +54,18 @@ def draw_background(images, cam_y, tilemap):
     img.draw(WIDTH / 2, HEIGHT / 2, WIDTH, WIDTH)
 
 
-def at_door(player, inside):
-    """1층 가운데 문 앞 땅에 서 있어서 Z로 드나들 수 있는지 (탑 안이면 1층 바닥에서만)"""
+def door_floor(tilemap):
+    """탑 안 1층 문 앞 바닥 높이 (문 칸에서 맨 아래부터 이어진 블록 바로 위)"""
+    c, b = int(DOOR_X // TILE), 0
+    while tilemap.is_solid(c, b):
+        b += 1
+    return b * TILE
+
+
+def at_door(player, floor_y):
+    """문 앞 바닥(floor_y)에 서 있어서 Z로 드나들 수 있는지"""
     return (player.on_ground and player.state in ('idle', 'walk', 'land') and player.frozen <= 0
-            and abs(player.x - DOOR_X) <= DOOR_HALF_W and (not inside or player.y < DOOR_MAX_Y))
+            and abs(player.x - DOOR_X) <= DOOR_HALF_W and player.y < floor_y + TILE / 2)
 
 
 def run_title():
@@ -128,7 +136,7 @@ def play(hud, pause, end_screen):
         nonlocal player, inside
         inside = not inside
         weapon, facing = player.weapon, player.facing
-        player = new_player(DOOR_X, TILE if inside else OUTSIDE_GROUND)    # 탑 안 1층 바닥 = 맨 아래 블록 줄 위
+        player = new_player(DOOR_X, door_floor(tilemap) if inside else OUTSIDE_GROUND)
         player.weapon, player.facing = weapon, facing
         camera.snap(player.y)
 
@@ -173,7 +181,7 @@ def play(hud, pause, end_screen):
                 inside = False
                 camera.snap(player.y)
                 play_time = 0.0
-            elif e.type == SDL_KEYDOWN and e.key == SDLK_z and at_door(player, inside):
+            elif e.type == SDL_KEYDOWN and e.key == SDLK_z and at_door(player, door_floor(tilemap) if inside else OUTSIDE_GROUND):
                 player.left = player.right = False
                 fade.start(go_through_door)             # 문 앞에서는 칼 대신 문으로 드나듦
             elif e.type == SDL_KEYDOWN and e.key in TELEPORT_KEYS:

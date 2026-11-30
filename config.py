@@ -42,7 +42,6 @@ OUTSIDE_PIECES = [{'tower_bottom': 'tower_outside', 'tower_summit': 'outside_top
 # 탑 밖 (게임 시작 장소). 1층 가운데 문 앞에서 Z를 누르면 들어가고 나옴
 DOOR_X = 960                  # 문 가운데 (화면 x, 탑 안·밖 같은 자리)
 DOOR_HALF_W = 80              # 문 가운데에서 이만큼(px) 안에 서 있으면 Z로 드나듦 (문 구멍 폭 원본 35px x 5배의 절반쯤)
-DOOR_MAX_Y = TILE * 2         # 탑 안에서는 1층 바닥(발 높이가 이보다 낮음)에 서 있을 때만
 OUTSIDE_GROUND = TILE * 2     # 탑 밖 땅 높이 (보이지 않는 땅 2줄)
 OUTSIDE_SINK = 120 - OUTSIDE_GROUND    # 탑 밖 그림을 이만큼(화면 px) 내려 그림: 그림 속 흙바닥 윗면(원본 아래에서 24px x 5배 = 120px)을 땅 높이에 맞춤
 OUTSIDE_SIDE_GROUND = (40, 32, 36)     # 탑 양옆 땅으로 이어 그릴 탑 밖 1층 그림 조각 (원본 왼쪽 x, 폭, 아래에서부터 높이)
