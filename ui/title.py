@@ -6,7 +6,7 @@ from config import WIDTH
 from ui.menu import ButtonMenu, draw_at, clip_at
 
 DIR = 'asset/title'
-# 배치는 asset/title/title.json 참고. 좌표는 화면 왼쪽 위 기준 (x, y), 크기는 그림 그대로 (1배)
+# 좌표는 화면 왼쪽 위 기준 (x, y), 크기는 그림 그대로 (1배)
 LAYERS = ['title_sky', 'title_clouds_far', 'title_tower', 'title_clouds_near', 'title_ground']   # 뒤 → 앞
 CLOUD_SPEED = {'title_clouds_far': 8, 'title_clouds_near': 20}    # 왼쪽으로 흘러가는 속도 (px/s, 가로로 이어 붙임)
 LOGO_POS = (80, 72)

@@ -2,7 +2,7 @@ from pico2d import load_image
 
 from config import SCALE
 
-SHEET = 'asset/ending/ending_hug.png'   # 칸 200x100, 주인공과 공주가 함께 그려진 그림 (asset/ending/ending_hug.json)
+SHEET = 'asset/ending/ending_hug.png'   # 칸 200x100, 주인공과 공주가 함께 그려진 그림
 FRAME_W, FRAME_H = 200, 100
 PRINCESS_SRC_X = 137        # 엔딩 그림 속 공주 몸 가운데 (원본 px) = 게임 속 공주의 x
 HERO_SRC_X = 56             # 다가가기 첫 장의 주인공 발 중앙 (원본 px) = 그림으로 바뀌는 순간 플레이어 x

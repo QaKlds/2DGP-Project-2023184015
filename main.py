@@ -4,7 +4,7 @@ from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_T
                     DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND,
                     TOWER_DIR, OUTSIDE_PIECES, ROOF_VIEW_TIME, ROOF_OFFSET,
                     TOWER_INNER_COL, TOWER_INNER_COLS, PAVILION_GAP_COLS)
-from level_data import ROOM_MAP, ROOM_ZONES      # 예전 맵은 TEST_MAP, TEST_ZONES
+from level_data import ROOM_MAP, ROOM_ZONES
 from core.camera import Camera
 from core.collision import overlap
 from core.tilemap import TileMap

@@ -77,7 +77,7 @@ class Player:
         self.set_state('idle')
 
     def carry_princess(self):
-        """공주를 안은 그림으로 바꿈 (asset/player/player_carry.json, 한 장에 모든 동작).
+        """공주를 안은 그림으로 바꿈 (한 장에 모든 동작).
         주인공 몸·발 위치가 원래 그림과 같아서 충돌 박스·피격 범위·발 보정은 그대로 씀"""
         sheet = load_image(CARRY_SHEET)
         self.anims = make_anims({name: (sheet, row) for name, row in CARRY_ROWS.items()})

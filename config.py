@@ -16,7 +16,7 @@ FOOT_IN_CELL = 18     # 캐릭터 셀 아래쪽에서 발바닥까지 16px + 잔
 TILE_SRC = 32                       # 타일 원본 크기
 TILE = int(TILE_SRC * SCALE)        # 화면에 그려지는 타일 크기 (48px)
 
-# 탑: 1600px 조각을 1:1로 그려서 화면 가운데에 세우고, 플레이어는 탑 안쪽 28칸에서만 움직임 (asset/tower/tower.json)
+# 탑: 1600px 조각을 1:1로 그려서 화면 가운데에 세우고, 플레이어는 탑 안쪽 28칸에서만 움직임
 TOWER_DIR = 'asset/tower'
 TOWER_SCALE = 1
 TOWER_PIECE = 1600                  # 탑 조각 원본 크기 (양옆 기둥 120px + 안쪽 1360px, 바닥선 아래에서 120px, 문 가운데 x=800)
@@ -53,7 +53,7 @@ DOOR_HINT_FPS = 10            # 문 앞 Z 표시 말풍선 애니메이션 (초�
 DOOR_HINT_OFFSET = (6, 4)     # 말풍선 꼬리(작은 점)를 머리 꼭대기에서 오른쪽·위로 이만큼(px) 옮긴 자리에 둠
 FADE_TIME = 0.25              # 문을 드나들 때 어두워지는 시간 (밝아지는 시간도 같음)
 
-# 화면 왼쪽 위 HUD (시간 / 높이 패널). 값은 원본 px (asset/hud/hud.json 참고)
+# 화면 왼쪽 위 HUD (시간 / 높이 패널). 값은 원본 px
 HUD_SCALE = 2                 # 원본 패널 128x32 → 화면 256x64
 HUD_MARGIN = 8                # 화면 왼쪽·위 끝에서 첫 패널까지
 HUD_GAP = 4                   # 패널 사이 간격

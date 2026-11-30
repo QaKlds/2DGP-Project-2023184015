@@ -7,7 +7,7 @@ from ui.menu import ButtonMenu, draw_at
 from ui.hud import CELL_H
 
 DIR = 'asset/end'
-# 배치는 asset/end/end_screen.json 참고. 패널을 화면 가운데에 두고, 위치는 패널 왼쪽 위 기준
+# 패널을 화면 가운데에 두고, 위치는 패널 왼쪽 위 기준
 BUTTONS = [('main_menu', (50, 256)), ('continue', (50, 352))]
 TIME_POS = (164, 184)          # 클리어 시간 글자가 시작하는 자리 (HUD 글꼴 2배)
 

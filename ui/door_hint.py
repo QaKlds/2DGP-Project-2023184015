@@ -2,7 +2,7 @@ from pico2d import load_image
 
 from config import SCALE, PLAYER_H, DOOR_HINT_FPS, DOOR_HINT_OFFSET
 
-SHEET = 'asset/hint/hint_z_right.png'      # asset/hint/hint_z.json: 칸 56x52, 0줄 = 뜨기 4장, 1줄 = Z 누르기 4장 반복
+SHEET = 'asset/hint/hint_z_right.png'      # 칸 56x52, 0줄 = 뜨기 4장, 1줄 = Z 누르기 4장 반복
 FRAME_W, FRAME_H = 56, 52
 POP_FRAMES, LOOP_FRAMES = 4, 4
 TAIL = (7, 47)                              # 칸 안에서 꼬리(가장 작은 점)의 왼쪽 아래 (원본 px, 위에서부터)

@@ -6,7 +6,7 @@ from config import WIDTH, HEIGHT, PAUSE_DIM
 from ui.menu import ButtonMenu, draw_at
 
 DIR = 'asset/pause'
-# 배치는 asset/pause/pause.json 참고. 패널을 화면 가운데에 두고, 버튼 위치는 패널 왼쪽 위 기준
+# 패널을 화면 가운데에 두고, 버튼 위치는 패널 왼쪽 위 기준
 BUTTONS = [('resume', (50, 116)), ('restart', (50, 212)), ('main_menu', (50, 308)), ('quit', (50, 404))]
 
 

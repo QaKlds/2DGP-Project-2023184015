@@ -3,7 +3,7 @@ from pico2d import load_image
 from config import HEIGHT, HUD_SCALE, HUD_MARGIN, HUD_GAP, HUD_MAX_TIME, HUD_WEAPON_SCALE
 
 DIR = 'asset/hud'
-# 글꼴 (asset/hud/hud.json): 12x16 칸에 글자가 하나씩, 그린 뒤 글자마다 정해진 만큼 펜을 옮김
+# 글꼴: 12x16 칸에 글자가 하나씩, 그린 뒤 글자마다 정해진 만큼 펜을 옮김
 GLYPHS = '0123456789:.m'
 CELL_W, CELL_H = 12, 16
 ADVANCE = {':': 6, '.': 6, 'm': 12}       # 나머지(숫자)는 11

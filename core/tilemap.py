@@ -4,7 +4,7 @@ from pico2d import load_image
 
 from config import TILE, TILE_SRC, SCALE, HEIGHT
 
-# 타일 시트 안의 위치 (열, 행) - asset/tiles/tiles.json 참고
+# 타일 시트 안의 위치 (열, 행)
 TOP = [(0, 0), (1, 0), (2, 0)]
 TOP_LEFT_END, TOP_RIGHT_END = (3, 0), (4, 0)
 FILL = [(5, 0), (6, 0), (5, 0), (6, 0), (7, 0)]
