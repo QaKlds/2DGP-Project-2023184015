@@ -23,6 +23,7 @@ class Ending:
     scene : 플레이어와 공주 대신 엔딩 그림을 재생 (끝나면 하트가 계속 뜀)
     panel : 엔딩 화면(클리어 시간, 시작화면 / 계속하기)을 띄움. 그림은 뒤에서 계속 재생
     done  : 계속하기를 고른 뒤. 플레이어가 공주를 안은 채 평소처럼 움직임 (공주는 따로 그리지 않음)
+            엔딩 발판은 밟을 때마다 아래(처음 자리)·위 끝 사이를 한 번씩 오감
     lift~panel 동안은 플레이어 입력을 받지 않음. 엔딩이 시작되면 시간은 끝까지 멈춤"""
 
     def __init__(self, elevator, princess):
@@ -69,6 +70,7 @@ class Ending:
         player.left = player.right = False
         player.cutscene = False
         player.carry_princess()
+        self.elevator.start_shuttle(player)     # 엔딩 발판은 이제 밟을 때마다 위아래로 오감
 
     def update(self, dt, player):
         """플레이어 이동 전에 부름. 발판 이동은 MovingPlatform.update에서 lift_to를 보고 함"""

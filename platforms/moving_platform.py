@@ -32,7 +32,10 @@ class MovingPlatform:
         self.wait = 0.0
         self.t = 0.0
         self.riders = []      # 올라탄 원거리 적과 발판 왼쪽 끝에서의 거리 (enemy, dx)
-        self.lift_to = None   # 엔딩 발판: 이 높이(윗면)까지 한 번만 올라가고 멈춤 (Ending이 정함)
+        self.lift_to = None   # 엔딩 발판: 이 높이(윗면)까지 가서 멈춤 (Ending이 정함)
+        self.home_y = self.y  # 엔딩 발판이 처음 놓인 높이 (아래쪽 끝)
+        self.shuttle = None   # 엔딩 뒤: (아래 끝, 위 끝). 밟을 때마다 반대쪽 끝까지 한 번 움직임
+        self.was_riding = False
 
     def carry(self, enemy):
         """발판 위에 서 있는 적을 태움: 발판을 따라 움직이고, 리스폰도 발판 위 그 자리에서 함"""
@@ -60,15 +63,30 @@ class MovingPlatform:
         """이동 범위(_)가 없는 위아래 발판 = 엔딩 발판 (평소엔 멈춰 있음)"""
         return self.axis == 'y' and self.lo == self.hi
 
+    def start_shuttle(self, player):
+        """엔딩 뒤: 처음 높이와 지금(위) 높이 사이를 밟을 때마다 오가는 발판으로 바꿈"""
+        self.shuttle = (self.home_y, self.y)
+        self.lift_to = self.y
+        self.was_riding = self.carries(player)
+
     def update(self, dt, tilemap, player):
         self.t += dt
         if self.lift_to is not None:
-            # 엔딩: 위에 선 플레이어를 태우고 목표 높이까지 올라감
+            # 엔딩 발판: 목표 높이까지 위에 선 플레이어를 태우고 감 (가는 중에는 방향을 바꿀 수 없음)
             riding = self.carries(player)
-            new = min(self.lift_to, self.y + self.speed * dt)
+            if self.y == self.lift_to:
+                # 멈춰 있을 때 새로 밟으면(내렸다가 다시 올라오면) 반대쪽 끝으로 출발
+                if self.shuttle and riding and not self.was_riding:
+                    low, high = self.shuttle
+                    self.lift_to = low if self.y == high else high
+                self.was_riding = riding
+                return
+            step = self.speed * dt
+            new = min(self.lift_to, self.y + step) if self.lift_to > self.y else max(self.lift_to, self.y - step)
             if riding:
                 player.y += new - self.y
             self.y = new
+            self.was_riding = riding
             return
         if self.wait > 0:
             self.wait -= dt
