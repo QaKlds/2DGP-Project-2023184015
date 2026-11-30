@@ -18,6 +18,7 @@ from traps.laser import Laser
 from traps.mine import Mine
 from platforms.crumble_platform import CrumblePlatform
 from platforms.moving_platform import MovingPlatform
+from npc.princess import Princess
 from ui.hud import Hud
 from ui.pause import PauseMenu
 from ui.title import TitleScreen
@@ -31,16 +32,17 @@ from ui.title import TitleScreen
 #   0~9 : 그 숫자 x 100줄 높이 위의 첫 발판으로 순간이동 (테스트용, 0 = 시작 위치)
 # ---------------------------------------------------------------
 
-BACKGROUNDS = ['asset/bg_low.png', 'asset/bg_mid.png', 'asset/bg_high.png']
+# 탑 구간마다 배경 한 장 (화면 가운데 높이가 속한 구간의 배경을 그림)
+BACKGROUNDS = {'wood': 'asset/bg_low.png', 'brick': 'asset/bg_mid.png',
+               'frozen': 'asset/bg_high.png', 'gold': 'asset/bg_top.png'}
 TELEPORT_KEYS = {SDLK_0: 0, SDLK_1: 100, SDLK_2: 200, SDLK_3: 300, SDLK_4: 400,
                  SDLK_5: 500, SDLK_6: 600, SDLK_7: 700, SDLK_8: 800, SDLK_9: 900}     # 숫자 키 → 순간이동할 줄
 SHOOTER_CLASSES = {'A': Archer, 'K': Gargoyle, 'F': FrostMage}  # 맵 글자 → 원거리 적
 
 
-def draw_background(images, cam_y, map_height):
-    # 올라간 높이에 따라 아래/중간/위 배경으로 바뀜. 320px 이미지를 화면 너비에 맞춰 늘려 그림
-    progress = cam_y / max(1, map_height - HEIGHT)
-    img = images[min(len(images) - 1, int(progress * len(images)))]
+def draw_background(images, cam_y, tilemap):
+    # 화면 가운데 줄이 속한 구간(나무/벽돌/얼음/금)의 배경. 320px 이미지를 화면 너비에 맞춰 늘려 그림
+    img = images[tilemap.zone_at(int((cam_y + HEIGHT / 2) // TILE))]
     img.draw(WIDTH / 2, HEIGHT / 2, WIDTH, WIDTH)
 
 
@@ -70,7 +72,7 @@ def play(hud, pause):
     hud(최고기록)와 pause(메뉴 그림)는 판이 바뀌어도 이어서 쓰도록 밖에서 받음"""
     hide_cursor()
     tilemap = TileMap(ROOM_MAP, ROOM_ZONES)
-    backgrounds = [load_image(p) for p in BACKGROUNDS]
+    backgrounds = {zone: load_image(p) for zone, p in BACKGROUNDS.items()}
     tower = Tower()
     player = Player(*tilemap.start)
     # 부서지는·움직이는 발판 (구역 무늬를 따르고, 얼음 구역에서는 미끄러움). 타일맵 충돌 확인에 함께 들어감
@@ -87,6 +89,7 @@ def play(hud, pause):
         for mover, (c0, c1, mb, *_) in zip(movers, tilemap.movers):
             if b == mb + 1 and c0 <= c <= c1:
                 mover.carry(shooter)
+    princess = Princess(*tilemap.princess) if tilemap.princess else None
     enemies = [Goblin(*pos) for pos in tilemap.goblins] + [Bat(*info) for info in tilemap.bats] + shooters
     bullets = []
     projectiles = []          # 적이 쏜 화살·불덩이·얼음 구슬
@@ -172,11 +175,13 @@ def play(hud, pause):
             for bullet in bullets:
                 bullet.update(TICK, tilemap, enemies, mines)
             bullets = [b for b in bullets if b.alive]
+            if princess:
+                princess.update(player)
             camera.update(TICK, player.y)
 
         clear_canvas()
         cam = int(camera.y)
-        draw_background(backgrounds, cam, tilemap.height)
+        draw_background(backgrounds, cam, tilemap)
         tower.draw(cam)
         tilemap.draw(cam)
         for platform in tilemap.platforms:
@@ -187,6 +192,8 @@ def play(hud, pause):
             enemy.draw(cam)
         for bullet in bullets:
             bullet.draw(cam)
+        if princess:
+            princess.draw(cam)
         player.draw(cam)
         if player.frozen > 0:
             Projectile.draw_frost(player.x, player.y + PLAYER_H / 2, get_time(), cam)

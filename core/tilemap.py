@@ -33,6 +33,7 @@ SHOOTERS = 'AKF'       # 원거리 적: A 고블린 궁수 / K 가고일 석상 
 CRUMBLE = 'C'          # 부서지는 발판 (가로로 이어진 칸이 한 덩어리)
 MOVERS = {'H': 'x', 'V': 'y'}   # 움직이는 발판: H 좌우 / V 위아래 (가로로 이어진 칸이 한 덩어리)
 MOVE_RANGE = '_'       # 움직이는 발판의 이동 범위 표시 (빈 칸 취급)
+PRINCESS = 'Q'         # 꼭대기에서 기다리는 공주 (빈 칸 취급)
 WALL = '|'             # 보이지 않는 벽 (탑 돌기둥 안쪽 경계. 막히기만 하고 그리지 않음)
 # 45도 경사면 (asset/tiles/tiles_diag_*.png, 칸 번호 = 꽉 찬 모서리)
 #   /  바닥 경사: 오른쪽이 높음 (오른쪽 아래가 꽉 참)     \  바닥 경사: 왼쪽이 높음 (왼쪽 아래가 꽉 참)
@@ -71,6 +72,7 @@ class TileMap:
         self.crumbles = []     # (첫 칸, 끝 칸, row)
         self.movers = []       # (첫 칸, 끝 칸, row, 축 'x'/'y', 범위 시작, 범위 끝)
         self.platforms = []    # 움직이거나 부서지는 발판 객체들 (게임이 만들어 넣음, 충돌 확인에 포함)
+        self.princess = None   # (col, row) - 맵에 Q가 없으면 None
 
         # grid[row][col], row 0 = 맨 아래 줄
         lines = list(reversed(rows))
@@ -83,6 +85,9 @@ class TileMap:
                     ch = '.'
                 elif ch == 'M':
                     self.mines.append((c, b))
+                    ch = '.'
+                elif ch == PRINCESS:
+                    self.princess = (c, b)
                     ch = '.'
                 elif ch == 'G':
                     self.goblins.append((c, b))
