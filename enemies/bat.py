@@ -1,9 +1,10 @@
 import math
 
-from config import TILE, ENEMY_SPEED
+from config import SCALE, TILE, ENEMY_SPEED
 from enemies.enemy import Enemy
 
-HALF_W, HALF_H = 20, 16       # 충돌 박스 (몸 중앙 기준)
+HALF_W, HALF_H = 22, 18       # 충돌 박스 (몸 중앙 기준)
+BODY_ROW = 33                 # 시트 칸 안에서 몸 가운데 높이 (원본 px, 칸 위에서부터)
 
 
 class Bat(Enemy):
@@ -44,4 +45,5 @@ class Bat(Enemy):
         super().update(dt, tilemap, player)
 
     def draw_y(self):
-        return self.y
+        # 그림 속 몸 가운데(BODY_ROW)가 충돌 박스 가운데에 오게
+        return self.y - (50 - BODY_ROW) * SCALE

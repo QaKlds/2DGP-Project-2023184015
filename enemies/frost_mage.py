@@ -9,8 +9,8 @@ class FrostMage(Shooter):
     """서리 마법사: 제자리에 떠 있다가 플레이어가 보이면 지팡이에 마력을 모으고(예고)
     플레이어 쪽으로 느린 얼음 구슬을 쏨. 맞으면 넘어지지 않고 잠깐 미끄러워짐"""
     SHEET = 'asset/enemy/frostmage_right.png'
-    FOOT_ROW = 84                # 로브 아래가 살짝 떠 있는 그림
-    SHOOT_ORIGIN = (70, 47)
+    FOOT_ROW = 85                # 로브 아래 끝
+    SHOOT_ORIGIN = (73, 43)
     HALF_W, HEIGHT = 16, 58
     AIM_TIME, REST_TIME = FROSTMAGE_CHARGE_TIME, FROSTMAGE_REST_TIME
 

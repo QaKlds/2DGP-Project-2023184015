@@ -1,0 +1,42 @@
+{
+  "frameSize": [
+    100,
+    100
+  ],
+  "feet": [
+    50,
+    84
+  ],
+  "rows": [
+    {
+      "row": 0,
+      "name": "goblin walk",
+      "frames": 6
+    },
+    {
+      "row": 1,
+      "name": "goblin death",
+      "frames": 5
+    },
+    {
+      "row": 2,
+      "name": "goblin respawn",
+      "frames": 5
+    },
+    {
+      "row": 3,
+      "name": "bat fly",
+      "frames": 6
+    },
+    {
+      "row": 4,
+      "name": "bat death",
+      "frames": 5
+    },
+    {
+      "row": 5,
+      "name": "bat respawn",
+      "frames": 5
+    }
+  ]
+}

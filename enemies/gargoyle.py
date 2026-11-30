@@ -9,8 +9,8 @@ class Gargoyle(Shooter):
     가까이 오면 입에 불을 모으고(예고) 플레이어가 있던 자리로 포물선 불덩이를 뱉음"""
     SHEET = 'asset/enemy/gargoyle_right.png'
     FOOT_ROW = 86
-    SHOOT_ORIGIN = (64, 62)
-    HALF_W, HEIGHT = 24, 58
+    SHOOT_ORIGIN = (73, 61)
+    HALF_W, HEIGHT = 24, 70
     AIM_TIME, REST_TIME = GARGOYLE_CHARGE_TIME, GARGOYLE_REST_TIME
 
     def notices(self, tilemap, player):

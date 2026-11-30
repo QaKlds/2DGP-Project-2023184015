@@ -9,7 +9,7 @@ class Archer(Shooter):
     SHEET = 'asset/enemy/archer_right.png'
     IDLE_FRAMES, IDLE_FPS = 6, 10        # 대기 줄 = 걷는 동작
     FOOT_ROW = 85
-    SHOOT_ORIGIN = (62, 64)
+    SHOOT_ORIGIN = (80, 62)
     HALF_W, HEIGHT = 15, 54
     AIM_TIME, REST_TIME = ARCHER_AIM_TIME, ARCHER_REST_TIME
 

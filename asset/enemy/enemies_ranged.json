@@ -7,45 +7,45 @@
     50,
     84
   ],
-  "note": "all face right; the left sheets are mirrored. 'shoot origin' is where the projectile should spawn (right-facing, pixels in the frame); mirror x for left",
+  "note": "all face right; left sheets are mirrored (mirror x of shootOrigin: 100 - x)",
   "archer": {
     "shootOrigin": [
-      62,
-      64
+      80,
+      62
     ],
     "projectile": "arrow",
     "rows": [
       "walk 6",
-      "aim 4 (the last frame flashes: the warning)",
+      "aim 4",
       "shoot 3",
-      "death 5",
-      "respawn 5"
-    ]
-  },
-  "gargoyle": {
-    "shootOrigin": [
-      64,
-      62
-    ],
-    "projectile": "fireball (arcs)",
-    "rows": [
-      "idle 4",
-      "charge 4",
-      "spit 3",
       "death 5",
       "respawn 5"
     ]
   },
   "frostmage": {
     "shootOrigin": [
-      70,
-      47
+      73,
+      43
     ],
     "projectile": "ice orb",
     "rows": [
       "idle 4",
       "charge 4",
       "cast 3",
+      "death 5",
+      "respawn 5"
+    ]
+  },
+  "gargoyle": {
+    "shootOrigin": [
+      73,
+      61
+    ],
+    "projectile": "fireball (arcs)",
+    "rows": [
+      "idle 4",
+      "charge 4",
+      "spit 3",
       "death 5",
       "respawn 5"
     ]

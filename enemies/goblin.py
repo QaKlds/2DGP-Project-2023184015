@@ -1,8 +1,8 @@
 from config import SCALE, TILE, ENEMY_SPEED
 from enemies.enemy import Enemy
 
-HALF_W, HEIGHT = 15, 50       # 충돌 박스 (발 중앙 기준, 스프라이트 키 33px x 1.5)
-FOOT_ROW = 87                 # 시트 칸 안에서 발바닥 아래 끝 (원본 px)
+HALF_W, HEIGHT = 15, 58       # 충돌 박스 (발 중앙 기준, 스프라이트 키 39px x 1.5)
+FOOT_ROW = 85                 # 시트 칸 안에서 발바닥 아래 끝 (원본 px)
 
 
 class Goblin(Enemy):
