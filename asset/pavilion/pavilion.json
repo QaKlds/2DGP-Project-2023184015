@@ -1,0 +1,57 @@
+{
+  "size": [
+    192,
+    192
+  ],
+  "tiles": [
+    6,
+    6
+  ],
+  "anchor": "bottom-left of the image on the floor, to the right of the princess",
+  "platforms": [
+    {
+      "name": "step 1",
+      "x": 0,
+      "y": 176,
+      "w": 192,
+      "h": 16
+    },
+    {
+      "name": "step 2",
+      "x": 10,
+      "y": 164,
+      "w": 172,
+      "h": 12
+    },
+    {
+      "name": "bench",
+      "x": 38,
+      "y": 144,
+      "w": 116,
+      "h": 8
+    },
+    {
+      "name": "cornice (one-way: jump up through it)",
+      "x": 2,
+      "y": 56,
+      "w": 188,
+      "h": 8,
+      "oneWay": true
+    },
+    {
+      "name": "upper ledge",
+      "x": 48,
+      "y": 36,
+      "w": 96,
+      "h": 6
+    },
+    {
+      "name": "cupola top",
+      "x": 74,
+      "y": 8,
+      "w": 44,
+      "h": 6
+    }
+  ],
+  "climb": "floor -> step1 (+16) -> step2 (+12) -> bench (+20) -> cornice (+88, jump through from below or from outside the columns) -> upper ledge (+20) -> cupola top (+28). The longest rise is under 3 tiles, within a 5-tile jump."
+}

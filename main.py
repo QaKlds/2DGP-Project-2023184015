@@ -3,7 +3,7 @@ from pico2d import *
 from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME,
                     DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND,
                     TOWER_DIR, OUTSIDE_PIECES, ROOF_VIEW_TIME, ROOF_OFFSET,
-                    TOWER_INNER_COL, TOWER_INNER_COLS)
+                    TOWER_INNER_COL, TOWER_INNER_COLS, PAVILION_GAP_COLS)
 from level_data import ROOM_MAP, ROOM_ZONES      # 예전 맵은 TEST_MAP, TEST_ZONES
 from core.camera import Camera
 from core.collision import overlap
@@ -22,6 +22,7 @@ from traps.laser import Laser
 from traps.mine import Mine
 from platforms.crumble_platform import CrumblePlatform
 from platforms.moving_platform import MovingPlatform
+from platforms.pavilion import Pavilion
 from npc.princess import Princess
 from npc.ending import Ending
 from ui.hud import Hud
@@ -71,6 +72,15 @@ def at_door(player, floor_y):
             and abs(player.x - DOOR_X) <= DOOR_HALF_W and player.y < floor_y + TILE / 2)
 
 
+def make_pavilion(tilemap):
+    """꼭대기 정자: 탑 안쪽 오른쪽 끝에서 PAVILION_GAP_COLS 칸 띄운 자리, 그 칸의 맨 위 바닥 위에 놓음"""
+    right_col = TOWER_INNER_COL + TOWER_INNER_COLS - 1 - PAVILION_GAP_COLS       # 정자 오른쪽 끝 칸
+    b = tilemap.rows - 1
+    while b > 0 and not tilemap.is_solid(right_col, b):
+        b -= 1
+    return Pavilion((right_col + 1) * TILE, (b + 1) * TILE)
+
+
 def run_title():
     """시작화면을 보여주고 고른 메뉴('start' / 'quit')를 돌려줌"""
     title = TitleScreen()
@@ -110,7 +120,8 @@ def play(hud, pause, end_screen):
                 for c0, c1, b in tilemap.crumbles]
     movers = [MovingPlatform(c0, c1, b, axis, lo, hi, tilemap.zone_at(b), tilemap.zone_at(b) == 'frozen')
               for c0, c1, b, axis, lo, hi in tilemap.movers]
-    tilemap.platforms = crumbles + movers
+    pavilion = make_pavilion(tilemap)
+    tilemap.platforms = crumbles + movers + [pavilion]
     lasers = [Laser(tilemap, *info) for info in tilemap.lasers]
     mines = [Mine(tilemap, *pos) for pos in tilemap.mines]
     shooters = [SHOOTER_CLASSES[ch](c, b, facing) for ch, c, b, facing in tilemap.shooters]
@@ -222,6 +233,7 @@ def play(hud, pause, end_screen):
                     show_cursor()                       # 엔딩 화면은 마우스로도 고름
             for mover in movers:
                 mover.update(TICK, tilemap, player)      # 올라탄 플레이어를 먼저 옮긴 뒤 플레이어 이동
+            pavilion.update(player)                     # 처마(한쪽 발판)는 플레이어가 위에 있을 때만 단단함
             player.update(TICK, tilemap)
             for crumble in crumbles:
                 crumble.update(TICK, player)
@@ -277,9 +289,10 @@ def play(hud, pause, end_screen):
             cam = int(camera.y)
             draw_background(backgrounds, cam, tilemap)
             tower.draw(cam, 1.0 - roof_view)               # 꼭대기 바깥 그림이 나타나는 만큼 안쪽 꼭대기 그림은 흐려짐
+            pavilion.draw(cam)                          # 정자는 바깥 그림(성가퀴)보다 뒤: 바깥이 보일 때 성가퀴에 가려지는 부분은 가려짐
             tower.draw_over_top(roof_image, cam, roof_view, ROOF_OFFSET)    # 맵과 상관없이 고정된 자리
             tilemap.draw(cam, 1.0 - roof_view)         # 바깥 그림이 보이는 동안 탑 안 블록은 숨김
-            for platform in tilemap.platforms:
+            for platform in crumbles + movers:
                 platform.draw(cam, 1.0 - roof_view)    # 발판도 바깥 그림이 보이는 동안 숨김
             for trap in mines + lasers:
                 trap.draw(cam)
@@ -302,6 +315,7 @@ def play(hud, pause, end_screen):
             # 탑 밖: 높이에 맞는 하늘 배경 + 탑 겉면 + 땅
             cam = int(camera.y)
             draw_background(backgrounds, cam, tilemap)
+            pavilion.draw(cam)                          # 탑 밖에서도 꼭대기 정자가 성가퀴 뒤로 보임
             outside.draw(cam)
             player.draw(cam)
             if player.frozen > 0:
