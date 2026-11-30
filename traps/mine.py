@@ -49,7 +49,7 @@ class Mine:
             if player.on_ground and overlap(self.rect(), player.hitbox()):
                 self.state, self.t = 'flash', 0.0      # 밟은 순간 밝은 불이 잠깐 켜졌다가 폭발
                 if self.freezes:
-                    player.freeze(MINE_FREEZE_TIME)    # 얼음 구간: 날아가지 않고 그 자리에서 얼어붙음
+                    player.freeze(MINE_FREEZE_TIME, lying_ok=True)    # 얼음 구간: 날아가지 않고 그 자리에서 얼어붙음 (넘어진 중이면 넘어진 자세로)
                 else:
                     player.hit(*MINE_KNOCK, source_x=self.x)   # 보고 있는 방향 기준 뒤로 (넘어진 중이면 지뢰 반대쪽으로) 날아감
         elif self.state == 'flash' and self.t >= MINE_FLASH_TIME:

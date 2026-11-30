@@ -27,14 +27,14 @@ class IceCase:
     def start(self):
         self.t, self.active, self.shatter = 0.0, True, None
 
-    def update(self, dt, player, x, y):
-        """player.frozen 이 0이 되면 (시간이 다 됐거나 맞아서 깨짐) 지금 자리(x, y)에서 깨짐"""
+    def update(self, dt, player, x, y, wide):
+        """player.frozen 이 0이 되면 (시간이 다 됐거나 맞아서 깨짐) 지금 자리(x, y)에서 깨짐. wide: 넓은 얼음"""
         if self.active:
             self.t += dt
             if player.frozen <= 0:
                 self.active = False
                 self.shatter = 0.0
-                self.pos = (x, y, player.facing, player.carrying)
+                self.pos = (x, y, player.facing, wide)
         elif self.shatter is not None:
             self.shatter += dt
             if int(self.shatter * ICE_SHATTER_FPS) >= len(SHATTER_FRAMES):

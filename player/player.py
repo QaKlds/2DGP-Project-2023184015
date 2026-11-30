@@ -13,6 +13,7 @@ KNOCKED = ('fall', 'fall_height', 'down', 'getup')     # 넘어져서 조작할 
 MAX_STEP = TICK                         # 빠르게 떨어질 때 타일을 뚫지 않도록 나눠서 이동 (게임 계산 한 번 = 한 걸음)
 BLINK_RATE = 12                         # 무적일 때 1초에 깜빡이는 횟수 x2 (켜짐/꺼짐)
 SLOPE_DEPTH = 16                        # 발 중앙이 경사면 속으로 이만큼(px)까지 파고들면 위로 올려 줌 (더 깊으면 옆면에 막힘)
+LYING_ICE_SHIFT = -7                    # 넘어진 자세로 얼면 넓은 얼음을 이만큼(원본 px, 보는 방향 기준) 옮겨 누운 몸(셀 32~70px)에 맞춤 (넓은 얼음은 37~79px)
 SLOPE_SIDE_H = 20                       # 경사 밀어내기에서 몸 옆면을 확인하는 가장 낮은 높이 (발에서 위로 px)
 
 # 총 반동: 목표 높이까지 뜨는 속도와, 떴다 내려오는 시간 동안 목표 거리만큼 밀리는 속도
@@ -65,6 +66,7 @@ class Player:
         self.frozen = 0.0              # 얼음 구슬에 맞아 얼어붙은 남은 시간 (조작 불가, 동작 멈춤)
         self.frozen_pose = None        # 얼어붙은 순간의 (애니메이션, 프레임)
         self.ice = IceCase()           # 얼어 있는 동안 몸을 감싸는 얼음 그림
+        self.frozen_lying = False      # 넘어진 자세로 얼었는지 (누운 몸에 맞게 넓은 얼음)
         self.slide_fly = False         # 경사면·얼음 끝에서 미끄러지던 속도로 날아가는 중 (착지할 때까지 조작 불가, 가로 속도가 천천히 줄어듦)
         self.slide_decel = 0.0         # 높은 곳에서 떨어져 넘어질 때 미끄러짐 감속
         self.recoil = 0.0              # 총 반동으로 밀려나는 남은 시간
@@ -139,14 +141,16 @@ class Player:
         if not knocked:
             self.set_state('fall')
 
-    def freeze(self, time):
-        """서리 마법사의 얼음 구슬에 맞음: time 초 동안 그 자세 그대로 얼어붙어 조작 불가.
+    def freeze(self, time, lying_ok=False):
+        """서리 마법사의 얼음 구슬·얼음 지뢰에 맞음: time 초 동안 그 자세 그대로 얼어붙어 조작 불가.
         맞은 순간 속도대로 땅에서는 얼음처럼 미끄러지다 멈추고, 공중이면 그대로 떨어짐.
-        넘어진 중이거나 무적 시간에는 얼지 않음"""
-        if self.cutscene or self.invincible > 0 or self.state in KNOCKED:
+        넘어진 중이거나 무적 시간에는 얼지 않음. 단 lying_ok(얼음 지뢰)면 넘어진 중에는 (무적이어도) 넘어진 자세로 얼어붙음"""
+        lying = self.state in KNOCKED
+        if self.cutscene or (lying and not lying_ok) or (self.invincible > 0 and not lying):
             return
         if self.frozen <= 0:
             self.frozen_pose = self.current_frame()
+            self.frozen_lying = lying
             self.ice.start()
         self.frozen = max(self.frozen, time)
         self.recoil = 0.0
@@ -198,7 +202,7 @@ class Player:
         else:
             self.t += dt
         if self.frozen_pose:
-            self.ice.update(dt, self, *self.frozen_draw_pos(0))   # 풀렸으면 (시간이 다 됐거나 맞아서) 그 자리에서 얼음이 깨짐
+            self.ice.update(dt, self, *self.ice_pos(0), self.wide_ice())   # 풀렸으면 (시간이 다 됐거나 맞아서) 그 자리에서 얼음이 깨짐
         self.invincible = max(0.0, self.invincible - dt)
         direction = self.right - self.left
         self.check_gun_fire()
@@ -775,6 +779,17 @@ class Player:
             return 0
         return self.facing * shift * SCALE
 
+    def wide_ice(self):
+        """넓은 얼음을 씌우는지 (공주를 안았거나 넘어진 자세로 얼었을 때)"""
+        return self.carrying or self.frozen_lying
+
+    def ice_pos(self, cam_y):
+        """얼음을 덧그리는 자리: 얼어붙은 자세 그림 자리 (넘어진 자세면 누운 몸 쪽으로 옮김)"""
+        x, y = self.frozen_draw_pos(cam_y)
+        if self.frozen_lying and not self.carrying:
+            x += self.facing * LYING_ICE_SHIFT * SCALE
+        return x, y
+
     def frozen_draw_pos(self, cam_y):
         """얼어붙은 자세 그림을 그리는 자리 = 얼음을 덧그리는 자리 (공중 자세는 그림 속 발 높이만큼 내림)"""
         anim, frame = self.frozen_pose
@@ -787,7 +802,7 @@ class Player:
             cy = self.y + (CELL // 2 - FOOT_IN_CELL) * SCALE - cam_y
             anim.draw(frame, self.x + self.body_shift(frame), cy, self.facing)
             if self.frozen > 0:
-                self.ice.draw_frozen(self.frozen, *self.frozen_draw_pos(cam_y), self.facing, self.carrying)
+                self.ice.draw_frozen(self.frozen, *self.ice_pos(cam_y), self.facing, self.wide_ice())
         self.ice.draw_shatter(cam_y)                # 풀리며 깨진 얼음 조각 (맞아서 깜빡이는 중에도 보임)
 
 
