@@ -1,7 +1,8 @@
 from pico2d import *
 
 from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME,
-                    DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND)
+                    DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND,
+                    TOWER_DIR, OUTSIDE_PIECES, ROOF_VIEW_TIME, ROOF_OFFSET)
 from level_data import ROOM_MAP, ROOM_ZONES      # 예전 맵은 TEST_MAP, TEST_ZONES
 from core.camera import Camera
 from core.collision import overlap
@@ -96,6 +97,8 @@ def play(hud, pause, end_screen):
     tilemap = TileMap(ROOM_MAP, ROOM_ZONES)
     backgrounds = [load_image(p) for p in BACKGROUNDS]
     tower = Tower()
+    roof_image = load_image(f'{TOWER_DIR}/{OUTSIDE_PIECES[-1]}.png')     # 꼭대기 바깥 겉면
+    roof_view = 0.0                     # 꼭대기 바깥 그림이 보이는 정도 (0 안쪽 그림 ~ 1 바깥 그림)
     outside = Outside()                 # 탑 밖 (게임 시작 장소)
     inside = False                      # 지금 탑 안에 있는지
     fade = Fade()                       # 문을 드나들 때 어두워졌다 밝아짐 (그동안 게임 계산 멈춤)
@@ -250,14 +253,20 @@ def play(hud, pause, end_screen):
             bullets = [b for b in bullets if b.alive]
             if princess:
                 princess.update(player)
+            # 엔딩 뒤 꼭대기 조각 높이에서 점프해 공중에 있으면 꼭대기를 바깥 그림으로 (착지하면 다시 안쪽)
+            on_top = player.y >= (len(tower.images) - 1) * tower.size
+            want = 1.0 if ending and ending.carrying() and on_top and not player.on_ground else 0.0
+            step = TICK / ROOF_VIEW_TIME
+            roof_view = min(want, roof_view + step) if want > roof_view else max(want, roof_view - step)
             camera.update(TICK, player.y)
 
         clear_canvas()
         if inside:
             cam = int(camera.y)
             draw_background(backgrounds, cam, tilemap)
-            tower.draw(cam)
-            tilemap.draw(cam)
+            tower.draw(cam, 1.0 - roof_view)               # 꼭대기 바깥 그림이 나타나는 만큼 안쪽 꼭대기 그림은 흐려짐
+            tower.draw_over_top(roof_image, cam, roof_view, ROOF_OFFSET)    # 맵과 상관없이 고정된 자리
+            tilemap.draw(cam, 1.0 - roof_view)         # 바깥 그림이 보이는 동안 탑 안 블록은 숨김
             for platform in tilemap.platforms:
                 platform.draw(cam)
             for trap in mines + lasers:

@@ -365,7 +365,13 @@ class TileMap:
             return WALL_RIGHT
         return FILL[(c * 7 + b * 13) % len(FILL)]
 
-    def draw(self, cam_y):
+    def draw(self, cam_y, alpha=1.0):
+        """alpha: 블록을 이만큼(0~1) 흐리게 (엔딩 뒤 꼭대기에서 바깥 그림이 보이는 동안 블록을 숨김)"""
+        if alpha <= 0:
+            return
+        for sheets in (self.sheets, self.diag_sheets, self.diag_top_sheets, self.peak_sheets):
+            for img in sheets.values():
+                img.opacify(alpha)
         first = max(0, int(cam_y // TILE))
         last = min(self.rows - 1, int((cam_y + HEIGHT) // TILE) + 1)
         for b in range(first, last + 1):

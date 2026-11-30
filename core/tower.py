@@ -17,9 +17,23 @@ class Tower:
         self.cx = inner_left - TOWER_PILLAR * TOWER_SCALE + self.size / 2
         self.height = self.size * len(self.images)
 
-    def draw(self, cam_y):
+    def draw_over_top(self, image, cam_y, alpha, offset_y=0):
+        """맨 위 조각 자리에 다른 그림을 alpha(0~1) 만큼 겹쳐 그림. offset_y만큼 위아래로 옮김"""
+        if alpha <= 0:
+            return
+        bottom = (len(self.images) - 1) * self.size + self.offset_y + offset_y
+        if bottom > cam_y + HEIGHT or bottom + self.size < cam_y:
+            return
+        image.opacify(alpha)
+        image.draw(self.cx, bottom + self.size / 2 - cam_y, self.size, self.size)
+
+    def draw(self, cam_y, top_alpha=1.0):
+        """top_alpha: 맨 위 조각만 이만큼(0~1) 흐리게 (다른 그림으로 바뀌는 중)"""
+        last = len(self.images) - 1
         for i, img in enumerate(self.images):
             bottom = i * self.size + self.offset_y
             if bottom > cam_y + HEIGHT or bottom + self.size < cam_y:
                 continue
+            if i == last:
+                img.opacify(top_alpha)
             img.draw(self.cx, bottom + self.size / 2 - cam_y, self.size, self.size)
