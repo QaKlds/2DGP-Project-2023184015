@@ -24,16 +24,11 @@ class EndScreen(ButtonMenu):
         buttons = [(name, (self.px + x, self.py + y), img(name), img(f'{name}_sel')) for name, (x, y) in BUTTONS]
         super().__init__(buttons, selected=1)
 
-    @staticmethod
-    def format_time(t):
-        """분:초.1/100초 (예: 12:34.56)"""
-        cs = int(max(0.0, t) * 100)
-        return f'{cs // 6000:02d}:{cs // 100 % 60:02d}.{cs % 100:02d}'
-
     def draw(self, clear_time):
         SDL_SetRenderDrawBlendMode(pico_core.renderer, SDL_BLENDMODE_BLEND)
         draw_rectangle(0, 0, WIDTH, HEIGHT, 0, 0, 0, int(255 * PAUSE_DIM), filled=True)
         draw_at(self.panel, self.px, self.py)
         x, y = TIME_POS
-        self.hud.draw_text(self.format_time(clear_time), self.px + x, HEIGHT - (self.py + y) - CELL_H * HUD_SCALE)
+        self.hud.draw_text(self.hud.format_time(clear_time),     # 시:분:초 (HUD 시간과 같은 형식)
+                           self.px + x, HEIGHT - (self.py + y) - CELL_H * HUD_SCALE)
         self.draw_buttons()
