@@ -122,7 +122,11 @@ class MovingPlatform:
                     player.on_ground = True
                     player.on_landed(0.0, tilemap)
 
-    def draw(self, cam_y):
+    def draw(self, cam_y, alpha=1.0):
+        """alpha: 이만큼(0~1) 흐리게 (엔딩 뒤 꼭대기에서 바깥 그림이 보이는 동안 숨김)"""
+        if alpha <= 0:
+            return
+        self.sheet.opacify(alpha)
         frame = int(self.t * ANIM_FPS) % 2
         n = int(round(self.width / TILE))
         for i in range(n):

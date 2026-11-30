@@ -72,6 +72,7 @@ class TileMap:
         self.crumbles = []     # (첫 칸, 끝 칸, row)
         self.movers = []       # (첫 칸, 끝 칸, row, 축 'x'/'y', 범위 시작, 범위 끝)
         self.platforms = []    # 움직이거나 부서지는 발판 객체들 (게임이 만들어 넣음, 충돌 확인에 포함)
+        self.walls_open = False   # True면 보이지 않는 벽('|')을 빈 칸으로 취급 (엔딩 뒤 꼭대기에서 탑 밖으로 뛰어내릴 때)
         self.princess = None   # (col, row) - 맵에 Q가 없으면 None
 
         # grid[row][col], row 0 = 맨 아래 줄
@@ -163,7 +164,10 @@ class TileMap:
     # ---------------- 조회 ----------------
     def at(self, c, b):
         if 0 <= c < self.cols and 0 <= b < self.rows:
-            return self.grid[b][c]
+            ch = self.grid[b][c]
+            if ch == WALL and self.walls_open:
+                return '.'   # 엔딩 뒤 꼭대기에서 점프한 동안: 기둥 안쪽 보이지 않는 벽을 지나갈 수 있음
+            return ch
         return '#'           # 맵 밖은 벽 취급
 
     def is_solid(self, c, b):

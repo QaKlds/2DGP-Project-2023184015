@@ -63,10 +63,12 @@ class CrumblePlatform:
             return BREAK_FRAMES[i] if i < len(BREAK_FRAMES) else None
         return RETURN_FRAMES[min(len(RETURN_FRAMES) - 1, int(self.t * RETURN_FPS))]
 
-    def draw(self, cam_y):
+    def draw(self, cam_y, alpha=1.0):
+        """alpha: 이만큼(0~1) 흐리게 (엔딩 뒤 꼭대기에서 바깥 그림이 보이는 동안 숨김)"""
         f = self.frame()
-        if f is None:
+        if f is None or alpha <= 0:
             return
+        self.sheet.opacify(alpha)
         # 시트 한 칸은 32x64: 위쪽 32px이 발판 칸, 아래 32px은 떨어지는 조각이 그려지는 자리
         cy = self.top - TILE - cam_y            # 칸 64px의 중심 = 발판 칸 아래 끝
         for c in range(self.c0, self.c1 + 1):

@@ -1,45 +1,29 @@
 {
   "size": [
-    320,
-    320
+    1600,
+    1600
   ],
-  "note": "dark ruined tower. Each zone has 3 interchangeable repeat pieces (a/b/c) - mix them in any order; every piece starts with the same top band/beam so they stack cleanly. Pillars 24px both sides. tower_top.png (collapsed roof) is now an optional alternative; the gold stage ends with tower_summit.",
-  "stackFromBottomToTop": [
+  "note": "Each piece is 1600x1600 drawn 1:1: inner wall 1360 px wide + a 120 px pillar on each side. Floor line y=1480, gate centred at x=800. tower_summit / outside_top have a transparent sky. Each zone has 3 interchangeable pieces (a/b/c).",
+  "inside": [
     "tower_bottom",
-    "tower_wood_[a|b|c] (repeat, mix)",
+    "tower_wood_[a|b|c]",
     "tower_trans_wood_brick",
-    "tower_brick_[a|b|c] (repeat, mix)",
+    "tower_brick_[a|b|c]",
     "tower_trans_brick_frozen",
-    "tower_frozen_[a|b|c] (repeat, mix)",
+    "tower_frozen_[a|b|c]",
     "tower_trans_frozen_gold",
-    "tower_gold_[a|b|c] (repeat, mix)",
-    "tower_summit (rooftop; roof floor = tiles_summit_gold, opening 5 tiles at the left)"
+    "tower_gold_[a|b|c]",
+    "tower_summit"
   ],
-  "parallax": {
-    "sky": [
-      "sky_low",
-      "sky_mid",
-      "sky_high"
-    ],
-    "withRuins": [
-      "bg_low",
-      "bg_mid",
-      "bg_high"
-    ],
-    "tilesHorizontally": true
-  },
-  "outside": {
-    "note": "same 320x320 size, same 24px pillars and the same stacking order as the inside. Each zone has 3 interchangeable pieces (a/b/c). Openings show the dark interior.",
-    "stackFromBottomToTop": [
-      "tower_outside (door in the centre, same spot as tower_bottom)",
-      "outside_wood_[a|b|c]",
-      "outside_trans_wood_brick",
-      "outside_brick_[a|b|c]",
-      "outside_trans_brick_frozen",
-      "outside_frozen_[a|b|c]",
-      "outside_trans_frozen_gold",
-      "outside_gold_[a|b|c]",
-      "outside_top (parapet + sky)"
-    ]
-  }
+  "outside": [
+    "tower_outside",
+    "outside_wood_[a|b|c]",
+    "outside_trans_wood_brick",
+    "outside_brick_[a|b|c]",
+    "outside_trans_brick_frozen",
+    "outside_frozen_[a|b|c]",
+    "outside_trans_frozen_gold",
+    "outside_gold_[a|b|c]",
+    "outside_top"
+  ]
 }

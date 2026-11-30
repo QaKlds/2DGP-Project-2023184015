@@ -2,7 +2,8 @@ from pico2d import *
 
 from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME,
                     DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND,
-                    TOWER_DIR, OUTSIDE_PIECES, ROOF_VIEW_TIME, ROOF_OFFSET)
+                    TOWER_DIR, OUTSIDE_PIECES, ROOF_VIEW_TIME, ROOF_OFFSET,
+                    TOWER_INNER_COL, TOWER_INNER_COLS)
 from level_data import ROOM_MAP, ROOM_ZONES      # 예전 맵은 TEST_MAP, TEST_ZONES
 from core.camera import Camera
 from core.collision import overlap
@@ -36,7 +37,7 @@ from ui.fade import Fade
 #   ←→ : 이동          ↑ : 점프 (짧게 누르면 낮은 점프)      Z : 공격
 #   TAB : 무기 교체 (칼 <-> 총)       X : 제자리 넘어지기
 #   R   : 시작 위치(탑 밖 문 앞)로 돌아가기        ESC : 일시정지 메뉴 (계속하기 / 다시 시작 / 시작화면 / 종료, ESC 다시 누르면 계속)
-#   0~9 : 그 숫자 x 100줄 높이 위의 첫 발판으로 순간이동 (테스트용, 0 = 시작 위치, 6 = 574줄 블록 위)
+#   0~9 : 그 숫자 x 100줄 높이 위의 첫 발판으로 순간이동 (테스트용, 0 = 탑 안 1층 문 앞, 6 = 574줄 블록 위)
 # 엔딩: 이동 범위 없는 V 발판을 밟으면 입력이 막히고 공주 앞까지 저절로 가서 껴안음 (시간 멈춤)
 #       하트가 뜬 뒤 THE END 화면 (시작화면 / 계속하기). 계속하기를 고르면 공주를 안은 채 평소처럼 움직임
 # ---------------------------------------------------------------
@@ -46,6 +47,7 @@ BACKGROUNDS = ['asset/bg_sky_day.png', 'asset/bg_sky_sunset.png', 'asset/bg_sky_
 TELEPORT_KEYS = {SDLK_0: 0, SDLK_1: 100, SDLK_2: 200, SDLK_3: 300, SDLK_4: 400,
                  SDLK_5: 500, SDLK_6: 574, SDLK_7: 700, SDLK_8: 800, SDLK_9: 900}     # 숫자 키 → 순간이동할 줄 (6 = 꼭대기 아래 574줄 블록)
 SHOOTER_CLASSES = {'A': Archer, 'K': Gargoyle, 'F': FrostMage}  # 맵 글자 → 원거리 적
+INNER_LEFT, INNER_RIGHT = TOWER_INNER_COL * TILE, (TOWER_INNER_COL + TOWER_INNER_COLS) * TILE   # 성 내부 경계 (기둥 안쪽 선, 화면 x)
 
 
 def draw_background(images, cam_y, tilemap):
@@ -99,7 +101,7 @@ def play(hud, pause, end_screen):
     tower = Tower()
     roof_image = load_image(f'{TOWER_DIR}/{OUTSIDE_PIECES[-1]}.png')     # 꼭대기 바깥 겉면
     roof_view = 0.0                     # 꼭대기 바깥 그림이 보이는 정도 (0 안쪽 그림 ~ 1 바깥 그림)
-    outside = Outside()                 # 탑 밖 (게임 시작 장소)
+    outside = Outside(tilemap.rows)     # 탑 밖 (게임 시작 장소, 높이는 탑과 같음)
     inside = False                      # 지금 탑 안에 있는지
     fade = Fade()                       # 문을 드나들 때 어두워졌다 밝아짐 (그동안 게임 계산 멈춤)
     player = Player(*outside.spawn)
@@ -191,7 +193,9 @@ def play(hud, pause, end_screen):
                 # 플레이어만 옮김 (함정·적은 그대로). 들고 있던 무기는 유지. 탑 밖이었으면 탑 안으로
                 inside = True
                 weapon = player.weapon
-                player = new_player(*tilemap.spot_from_row(TELEPORT_KEYS[e.key]))
+                row = TELEPORT_KEYS[e.key]
+                spot = (DOOR_X, door_floor(tilemap)) if row == 0 else tilemap.spot_from_row(row)   # 0 = 탑 안 1층 문 앞
+                player = new_player(*spot)
                 player.weapon = weapon
                 camera.snap(player.y)
             else:
@@ -206,8 +210,10 @@ def play(hud, pause, end_screen):
             if not (ending and ending.started):
                 play_time += TICK                       # 엔딩이 시작되면 시간 멈춤 (계속하기 뒤에도)
             if not inside:
-                player.update(TICK, outside.tilemap)    # 탑 밖: 땅 위를 걷기만 함 (카메라는 맨 아래 고정)
+                tilemap.walls_open = False
+                player.update(TICK, outside.tilemap)    # 탑 밖: 땅 위를 걷기만 함 (꼭대기에서 뛰어내렸으면 떨어짐)
                 player.shots.clear()                    # 총은 쏴도 총알이 안 나감
+                camera.update(TICK, player.y)
                 continue
             if ending:
                 was_open = ending.panel_open()
@@ -253,12 +259,18 @@ def play(hud, pause, end_screen):
             bullets = [b for b in bullets if b.alive]
             if princess:
                 princess.update(player)
-            # 엔딩 뒤 꼭대기 조각 높이에서 점프해 공중에 있으면 꼭대기를 바깥 그림으로 (착지하면 다시 안쪽)
+            # 엔딩 뒤 꼭대기 조각 높이에서 점프해 공중에 있으면 성 외부: 꼭대기를 바깥 그림으로, 양옆 보이지 않는 벽이 열림.
+            # 그대로 성 내부 경계(기둥 안쪽 선)를 넘으면 탑 밖으로 넘어가 떨어지고, 안쪽에 착지하면 다시 성 내부
             on_top = player.y >= (len(tower.images) - 1) * tower.size
             want = 1.0 if ending and ending.carrying() and on_top and not player.on_ground else 0.0
+            tilemap.walls_open = want > 0
             step = TICK / ROOF_VIEW_TIME
             roof_view = min(want, roof_view + step) if want > roof_view else max(want, roof_view - step)
             camera.update(TICK, player.y)
+            if tilemap.walls_open and not INNER_LEFT <= player.x <= INNER_RIGHT:
+                inside = False                          # 탑 밖으로 뛰어내림: 지금 자리·속도 그대로 탑 겉면 앞으로 떨어짐
+                tilemap.walls_open = False
+                roof_view = 0.0
 
         clear_canvas()
         if inside:
@@ -268,7 +280,7 @@ def play(hud, pause, end_screen):
             tower.draw_over_top(roof_image, cam, roof_view, ROOF_OFFSET)    # 맵과 상관없이 고정된 자리
             tilemap.draw(cam, 1.0 - roof_view)         # 바깥 그림이 보이는 동안 탑 안 블록은 숨김
             for platform in tilemap.platforms:
-                platform.draw(cam)
+                platform.draw(cam, 1.0 - roof_view)    # 발판도 바깥 그림이 보이는 동안 숨김
             for trap in mines + lasers:
                 trap.draw(cam)
             for enemy in enemies:
@@ -287,10 +299,13 @@ def play(hud, pause, end_screen):
                 proj.draw(cam)
             height_m = (player.y - tilemap.start[1]) / TILE
         else:
-            # 탑 밖: 맨 아래 하늘 배경 + 탑 겉면 + 땅, 카메라는 맨 아래 고정
-            draw_background(backgrounds, 0, tilemap)
-            outside.draw()
-            player.draw(0)
+            # 탑 밖: 높이에 맞는 하늘 배경 + 탑 겉면 + 땅
+            cam = int(camera.y)
+            draw_background(backgrounds, cam, tilemap)
+            outside.draw(cam)
+            player.draw(cam)
+            if player.frozen > 0:
+                Projectile.draw_frost(player.x, player.y + PLAYER_H / 2, get_time(), cam)
             height_m = (player.y - OUTSIDE_GROUND) / TILE
 
         # 왼쪽 위 HUD: 경과 시간, 시작 바닥부터 지금 발 높이 (1칸 = 1m)
