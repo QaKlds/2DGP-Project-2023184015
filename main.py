@@ -1,11 +1,13 @@
 from pico2d import *
 
-from config import WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME
+from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME,
+                    DOOR_X, DOOR_HALF_W, DOOR_MAX_Y, OUTSIDE_GROUND)
 from level_data import ROOM_MAP, ROOM_ZONES      # 예전 맵은 TEST_MAP, TEST_ZONES
 from core.camera import Camera
 from core.collision import overlap
 from core.tilemap import TileMap
 from core.tower import Tower
+from core.outside import Outside
 from player.player import Player
 from player.bullet import Bullet
 from enemies.goblin import Goblin
@@ -24,13 +26,15 @@ from ui.hud import Hud
 from ui.pause import PauseMenu
 from ui.title import TitleScreen
 from ui.end_screen import EndScreen
+from ui.fade import Fade
 
 # ---------------------------------------------------------------
 # 시작화면: ↑↓ 또는 마우스로 고르고 Enter / Z / 클릭으로 결정 (START = 게임 시작, QUIT·ESC = 종료)
-# 게임 (함정 + 적 테스트)
+# 게임 (함정 + 적 테스트). 탑 밖 문 앞에서 시작
+#   Z (1층 가운데 문 앞) : 탑에 들어가기 / 밖으로 나가기 (화면이 어두워졌다 밝아짐, 칼은 안 휘두름)
 #   ←→ : 이동          ↑ : 점프 (짧게 누르면 낮은 점프)      Z : 공격
 #   TAB : 무기 교체 (칼 <-> 총)       X : 제자리 넘어지기
-#   R   : 시작 위치로 돌아가기        ESC : 일시정지 메뉴 (계속하기 / 다시 시작 / 시작화면 / 종료, ESC 다시 누르면 계속)
+#   R   : 시작 위치(탑 밖 문 앞)로 돌아가기        ESC : 일시정지 메뉴 (계속하기 / 다시 시작 / 시작화면 / 종료, ESC 다시 누르면 계속)
 #   0~9 : 그 숫자 x 100줄 높이 위의 첫 발판으로 순간이동 (테스트용, 0 = 시작 위치, 6 = 574줄 블록 위)
 # 엔딩: 이동 범위 없는 V 발판을 밟으면 입력이 막히고 공주 앞까지 저절로 가서 껴안음 (시간 멈춤)
 #       하트가 뜬 뒤 THE END 화면 (시작화면 / 계속하기). 계속하기를 고르면 공주를 안은 채 평소처럼 움직임
@@ -48,6 +52,12 @@ def draw_background(images, cam_y, tilemap):
     row = int((cam_y + HEIGHT / 2) // TILE)
     img = images[max(0, min(len(images) - 1, row * len(images) // tilemap.rows))]
     img.draw(WIDTH / 2, HEIGHT / 2, WIDTH, WIDTH)
+
+
+def at_door(player, inside):
+    """1층 가운데 문 앞 땅에 서 있어서 Z로 드나들 수 있는지 (탑 안이면 1층 바닥에서만)"""
+    return (player.on_ground and player.state in ('idle', 'walk', 'land') and player.frozen <= 0
+            and abs(player.x - DOOR_X) <= DOOR_HALF_W and (not inside or player.y < DOOR_MAX_Y))
 
 
 def run_title():
@@ -78,7 +88,10 @@ def play(hud, pause, end_screen):
     tilemap = TileMap(ROOM_MAP, ROOM_ZONES)
     backgrounds = [load_image(p) for p in BACKGROUNDS]
     tower = Tower()
-    player = Player(*tilemap.start)
+    outside = Outside()                 # 탑 밖 (게임 시작 장소)
+    inside = False                      # 지금 탑 안에 있는지
+    fade = Fade()                       # 문을 드나들 때 어두워졌다 밝아짐 (그동안 게임 계산 멈춤)
+    player = Player(*outside.spawn)
     # 부서지는·움직이는 발판 (구역 무늬를 따르고, 얼음 구역에서는 미끄러움). 타일맵 충돌 확인에 함께 들어감
     crumbles = [CrumblePlatform(c0, c1, b, tilemap.zone_at(b), tilemap.zone_at(b) == 'frozen')
                 for c0, c1, b in tilemap.crumbles]
@@ -110,6 +123,15 @@ def play(hud, pause, end_screen):
             p.carry_princess()
         return p
 
+    def go_through_door():
+        """화면이 가장 어두울 때: 문 반대편(탑 안 1층 / 탑 밖)의 문 앞으로 옮김. 들고 있던 무기는 유지"""
+        nonlocal player, inside
+        inside = not inside
+        weapon, facing = player.weapon, player.facing
+        player = new_player(DOOR_X, TILE if inside else OUTSIDE_GROUND)    # 탑 안 1층 바닥 = 맨 아래 블록 줄 위
+        player.weapon, player.facing = weapon, facing
+        camera.snap(player.y)
+
     paused = False            # 일시정지 메뉴가 열려 있는 동안 게임 계산(시간 포함)이 멈춤
     last = get_time()
     lag = 0.0                 # 아직 계산하지 못한 시간 (TICK 만큼씩 꺼내서 계산)
@@ -122,6 +144,8 @@ def play(hud, pause, end_screen):
         for e in get_events():
             if e.type == SDL_QUIT:
                 return 'quit'
+            if fade.active() and e.type == SDL_KEYDOWN:
+                continue                                # 문을 드나드는 중에는 키를 안 받음 (뗀 키는 받음)
             if ending and ending.panel_open():
                 # 엔딩 화면: 시작화면 / 계속하기 (다른 키는 안 받음)
                 choice = end_screen.handle_event(e)
@@ -145,11 +169,16 @@ def play(hud, pause, end_screen):
             elif ending and ending.locks_input():
                 pass                                    # 엔딩 중에는 ESC 말고 아무 키도 안 받음
             elif e.type == SDL_KEYDOWN and e.key == SDLK_r:
-                player = new_player(*tilemap.start)
+                player = new_player(*outside.spawn)
+                inside = False
                 camera.snap(player.y)
                 play_time = 0.0
+            elif e.type == SDL_KEYDOWN and e.key == SDLK_z and at_door(player, inside):
+                player.left = player.right = False
+                fade.start(go_through_door)             # 문 앞에서는 칼 대신 문으로 드나듦
             elif e.type == SDL_KEYDOWN and e.key in TELEPORT_KEYS:
-                # 플레이어만 옮김 (함정·적은 그대로). 들고 있던 무기는 유지
+                # 플레이어만 옮김 (함정·적은 그대로). 들고 있던 무기는 유지. 탑 밖이었으면 탑 안으로
+                inside = True
                 weapon = player.weapon
                 player = new_player(*tilemap.spot_from_row(TELEPORT_KEYS[e.key]))
                 player.weapon = weapon
@@ -160,8 +189,15 @@ def play(hud, pause, end_screen):
         # 게임 계산: 지난 프레임부터 흐른 시간만큼 TICK 간격으로 나눠서 (FPS가 높으면 0번, 낮으면 여러 번)
         while not paused and lag >= TICK:
             lag -= TICK
+            if fade.active():
+                fade.update(TICK)                       # 문을 드나드는 동안 게임은 멈춤
+                continue
             if not (ending and ending.started):
                 play_time += TICK                       # 엔딩이 시작되면 시간 멈춤 (계속하기 뒤에도)
+            if not inside:
+                player.update(TICK, outside.tilemap)    # 탑 밖: 땅 위를 걷기만 함 (카메라는 맨 아래 고정)
+                player.shots.clear()                    # 총은 쏴도 총알이 안 나감
+                continue
             if ending:
                 was_open = ending.panel_open()
                 ending.update(TICK, player)             # 엔딩 발판을 밟았는지 확인, 저절로 걷기
@@ -209,35 +245,43 @@ def play(hud, pause, end_screen):
             camera.update(TICK, player.y)
 
         clear_canvas()
-        cam = int(camera.y)
-        draw_background(backgrounds, cam, tilemap)
-        tower.draw(cam)
-        tilemap.draw(cam)
-        for platform in tilemap.platforms:
-            platform.draw(cam)
-        for trap in mines + lasers:
-            trap.draw(cam)
-        for enemy in enemies:
-            enemy.draw(cam)
-        for bullet in bullets:
-            bullet.draw(cam)
-        if ending and ending.hides_actors():
-            ending.draw(cam)                            # 플레이어·공주 대신 엔딩 그림
+        if inside:
+            cam = int(camera.y)
+            draw_background(backgrounds, cam, tilemap)
+            tower.draw(cam)
+            tilemap.draw(cam)
+            for platform in tilemap.platforms:
+                platform.draw(cam)
+            for trap in mines + lasers:
+                trap.draw(cam)
+            for enemy in enemies:
+                enemy.draw(cam)
+            for bullet in bullets:
+                bullet.draw(cam)
+            if ending and ending.hides_actors():
+                ending.draw(cam)                        # 플레이어·공주 대신 엔딩 그림
+            else:
+                if princess and not (ending and ending.carrying()):
+                    princess.draw(cam)                  # 계속하기 뒤에는 플레이어 그림 속에 안겨 있음
+                player.draw(cam)
+            if player.frozen > 0:
+                Projectile.draw_frost(player.x, player.y + PLAYER_H / 2, get_time(), cam)
+            for proj in projectiles:
+                proj.draw(cam)
+            height_m = (player.y - tilemap.start[1]) / TILE
         else:
-            if princess and not (ending and ending.carrying()):
-                princess.draw(cam)                      # 계속하기 뒤에는 플레이어 그림 속에 안겨 있음
-            player.draw(cam)
-        if player.frozen > 0:
-            Projectile.draw_frost(player.x, player.y + PLAYER_H / 2, get_time(), cam)
-        for proj in projectiles:
-            proj.draw(cam)
+            # 탑 밖: 맨 아래 하늘 배경 + 탑 겉면 + 땅, 카메라는 맨 아래 고정
+            draw_background(backgrounds, 0, tilemap)
+            outside.draw()
+            player.draw(0)
+            height_m = (player.y - OUTSIDE_GROUND) / TILE
 
         # 왼쪽 위 HUD: 경과 시간, 시작 바닥부터 지금 발 높이 (1칸 = 1m)
-        height_m = (player.y - tilemap.start[1]) / TILE
         hud.record(height_m)
         hud.draw(play_time, height_m, player.weapon)
         if ending and ending.panel_open():
             end_screen.draw(play_time)
+        fade.draw()
         if paused:
             pause.draw()
         update_canvas()
