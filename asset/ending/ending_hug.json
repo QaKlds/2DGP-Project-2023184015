@@ -1,0 +1,30 @@
+{
+  "frameSize": [
+    200,
+    100
+  ],
+  "feet": 84,
+  "rows": [
+    {
+      "row": 0,
+      "name": "approach (hero walks 2 tiles)",
+      "frames": 10
+    },
+    {
+      "row": 1,
+      "name": "hug",
+      "frames": 4
+    },
+    {
+      "row": 2,
+      "name": "heart bubble",
+      "frames": 6
+    }
+  ],
+  "notes": [
+    "row 0: princess stands still, hero walks right 6 px per frame (10 frames = 60 px), then row 1 starts the embrace",
+    "row 1: hug, loop frames 1-3 if you want a slow squeeze",
+    "row 2: bubble pops in (frames 0-2), then loop frames 2-5 for a beating heart",
+    "at the start the gap between the two bodies is 64 px (2 tiles of 32)"
+  ]
+}

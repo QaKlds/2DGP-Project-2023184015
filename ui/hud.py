@@ -51,9 +51,10 @@ class Hud:
         s = HUD_SCALE
         left = HUD_MARGIN * s
         image.clip_draw_to_origin(0, 0, PANEL_W, PANEL_H, left, top - PANEL_H * s, PANEL_W * s, PANEL_H * s)
-        self._text(text, left + text_x * s, top - (TEXT_Y + CELL_H) * s)
+        self.draw_text(text, left + text_x * s, top - (TEXT_Y + CELL_H) * s)
 
-    def _text(self, text, x, bottom):
+    def draw_text(self, text, x, bottom):
+        """HUD 글꼴로 글자를 씀 (x, bottom = 첫 글자 왼쪽 아래, HUD_SCALE배). 엔딩 화면도 씀"""
         s = HUD_SCALE
         for ch in text:
             i = GLYPHS.find(ch)

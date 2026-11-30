@@ -32,6 +32,7 @@ class MovingPlatform:
         self.wait = 0.0
         self.t = 0.0
         self.riders = []      # 올라탄 원거리 적과 발판 왼쪽 끝에서의 거리 (enemy, dx)
+        self.lift_to = None   # 엔딩 발판: 이 높이(윗면)까지 한 번만 올라가고 멈춤 (Ending이 정함)
 
     def carry(self, enemy):
         """발판 위에 서 있는 적을 태움: 발판을 따라 움직이고, 리스폰도 발판 위 그 자리에서 함"""
@@ -55,8 +56,20 @@ class MovingPlatform:
         return (player.on_ground and abs(player.y - self.y) < 1
                 and player.x + PLAYER_HALF_W > self.x and player.x - PLAYER_HALF_W < self.x + self.width)
 
+    def is_ending_lift(self):
+        """이동 범위(_)가 없는 위아래 발판 = 엔딩 발판 (평소엔 멈춰 있음)"""
+        return self.axis == 'y' and self.lo == self.hi
+
     def update(self, dt, tilemap, player):
         self.t += dt
+        if self.lift_to is not None:
+            # 엔딩: 위에 선 플레이어를 태우고 목표 높이까지 올라감
+            riding = self.carries(player)
+            new = min(self.lift_to, self.y + self.speed * dt)
+            if riding:
+                player.y += new - self.y
+            self.y = new
+            return
         if self.wait > 0:
             self.wait -= dt
             return

@@ -47,19 +47,9 @@ class Player:
     def __init__(self, x, y):
         main = load_image('asset/player/spritesheet_right.png')     # 오른쪽을 보는 그림 (왼쪽은 뒤집어 그림)
         extra = load_image('asset/player/player_extra_right.png')
-        self.anims = {
-            'idle':        Anim(main, 0, 4, 6),
-            'walk':        Anim(main, 1, 6, 10),
-            # feet: 프레임별 발바닥 위치 (공중 동작만, 스프라이트를 바꾸면 다시 재야 함)
-            'jump':        Anim(main, 2, 6, 10, loop=False, feet=[83, 80, 57, 48, 66, 83]),
-            'sword':       Anim(main, 3, 8, 20, loop=False),
-            'gun':         Anim(main, 4, 7, 18, loop=False),
-            'getup':       Anim(extra, 0, 6, 10, loop=False),
-            'fall':        Anim(extra, 1, 6, 12, loop=False),
-            'fall_height': Anim(main, 8, 6, 12, loop=False),     # 높은 곳에서 떨어져 착지하며 엉덩방아
-            'jump_sword':  Anim(extra, 2, 7, 20, loop=False, feet=[65, 65, 65, 65, 68, 68, 65]),
-            'jump_gun':    Anim(extra, 3, 6, 18, loop=False, feet=[77, 74, 69, 65, 64, 66]),
-        }
+        self.anims = make_anims({'idle': (main, 0), 'walk': (main, 1), 'jump': (main, 2), 'sword': (main, 3),
+                                 'gun': (main, 4), 'getup': (extra, 0), 'fall': (extra, 1), 'fall_height': (main, 8),
+                                 'jump_sword': (extra, 2), 'jump_gun': (extra, 3)})
         self.x, self.y = x, y          # 발 중앙
         self.vx = self.vy = 0.0
         self.facing = 1                # -1: 왼쪽, 1: 오른쪽
@@ -78,7 +68,16 @@ class Player:
         self.recoil = 0.0              # 총 반동으로 밀려나는 남은 시간
         self.prev_x, self.prev_y = x, y    # 이번 계산 직전 위치 (경사 속으로 어느 면을 넘어 들어왔는지 판단용)
         self.shots = []                # 이번에 쏜 총알 (x, y, 방향). 게임 루프가 가져가서 Bullet으로 만듦
+        self.cutscene = False          # 엔딩 중 (함정·적에 맞지 않고 얼지 않음)
+        self.carrying = False          # 엔딩 뒤 공주를 안고 있음 (그림만 바뀌고 충돌·피격 범위는 그대로)
         self.set_state('idle')
+
+    def carry_princess(self):
+        """공주를 안은 그림으로 바꿈 (asset/player/player_carry.json, 한 장에 모든 동작).
+        주인공 몸·발 위치가 원래 그림과 같아서 충돌 박스·피격 범위·발 보정은 그대로 씀"""
+        sheet = load_image(CARRY_SHEET)
+        self.anims = make_anims({name: (sheet, row) for name, row in CARRY_ROWS.items()})
+        self.carrying = True
 
     # ---------------- 상태 ----------------
     def set_state(self, state):
@@ -110,7 +109,7 @@ class Player:
         이미 넘어진 중에 또 맞으면 때린 쪽(source_x) 반대로 다시 날아감.
         push_dir(1/-1)을 주면 그 방향으로 날아감 (화살처럼 날아온 쪽 반대로). 이때 맞은 쪽을 보며 뒤로 넘어짐"""
         knocked = self.state in KNOCKED
-        if self.invincible > 0 or (knocked and source_x is None and not push_dir):
+        if self.cutscene or self.invincible > 0 or (knocked and source_x is None and not push_dir):
             return
         self.invincible = INVINCIBLE_TIME
         self.recoil = 0.0
@@ -142,7 +141,7 @@ class Player:
         """서리 마법사의 얼음 구슬에 맞음: time 초 동안 그 자세 그대로 얼어붙어 조작 불가.
         맞은 순간 속도대로 땅에서는 얼음처럼 미끄러지다 멈추고, 공중이면 그대로 떨어짐.
         넘어진 중이거나 무적 시간에는 얼지 않음"""
-        if self.invincible > 0 or self.state in KNOCKED:
+        if self.cutscene or self.invincible > 0 or self.state in KNOCKED:
             return
         if self.frozen <= 0:
             self.frozen_pose = self.current_frame()
@@ -777,6 +776,34 @@ class Player:
         anim, frame = self.frozen_pose if self.frozen > 0 else self.current_frame()
         cy = self.y + (CELL // 2 - FOOT_IN_CELL) * SCALE - cam_y
         anim.draw(frame, self.x + self.body_shift(frame), cy, self.facing)
+
+
+# 동작별 (장 수, 초당 장 수, 반복, 발 보정). feet: 프레임별 발바닥 위치 (공중 동작만, 스프라이트를 바꾸면 다시 재야 함)
+ANIM_SPECS = {
+    'idle':        (4, 6, True, None),
+    'walk':        (6, 10, True, None),
+    'jump':        (6, 10, False, [83, 80, 57, 48, 66, 83]),
+    'sword':       (8, 20, False, None),
+    'gun':         (7, 18, False, None),
+    'getup':       (6, 10, False, None),
+    'fall':        (6, 12, False, None),
+    'fall_height': (6, 12, False, None),     # 높은 곳에서 떨어져 착지하며 엉덩방아
+    'jump_sword':  (7, 20, False, [65, 65, 65, 65, 68, 68, 65]),
+    'jump_gun':    (6, 18, False, [77, 74, 69, 65, 64, 66]),
+}
+# 공주를 안은 그림: 동작별 줄 (원래 그림과 같은 동작끼리. 넘어짐 'fall'도 원래처럼 높은 곳에서 떨어지는 줄을 씀)
+CARRY_SHEET = 'asset/player/player_carry_right.png'
+CARRY_ROWS = {'idle': 0, 'walk': 1, 'jump': 2, 'sword': 3, 'gun': 4, 'getup': 7, 'fall': 8,
+              'fall_height': 8, 'jump_sword': 9, 'jump_gun': 10}
+
+
+def make_anims(rows):
+    """rows = {동작: (시트, 줄)} → {동작: Anim}"""
+    anims = {}
+    for name, (sheet, row) in rows.items():
+        frames, fps, loop, feet = ANIM_SPECS[name]
+        anims[name] = Anim(sheet, row, frames, fps, loop=loop, feet=feet)
+    return anims
 
 
 def approach(value, target, amount):

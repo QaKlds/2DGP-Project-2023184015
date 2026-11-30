@@ -19,9 +19,11 @@ from traps.mine import Mine
 from platforms.crumble_platform import CrumblePlatform
 from platforms.moving_platform import MovingPlatform
 from npc.princess import Princess
+from npc.ending import Ending
 from ui.hud import Hud
 from ui.pause import PauseMenu
 from ui.title import TitleScreen
+from ui.end_screen import EndScreen
 
 # ---------------------------------------------------------------
 # 시작화면: ↑↓ 또는 마우스로 고르고 Enter / Z / 클릭으로 결정 (START = 게임 시작, QUIT·ESC = 종료)
@@ -29,14 +31,16 @@ from ui.title import TitleScreen
 #   ←→ : 이동          ↑ : 점프 (짧게 누르면 낮은 점프)      Z : 공격
 #   TAB : 무기 교체 (칼 <-> 총)       X : 제자리 넘어지기
 #   R   : 시작 위치로 돌아가기        ESC : 일시정지 메뉴 (계속하기 / 다시 시작 / 시작화면 / 종료, ESC 다시 누르면 계속)
-#   0~9 : 그 숫자 x 100줄 높이 위의 첫 발판으로 순간이동 (테스트용, 0 = 시작 위치)
+#   0~9 : 그 숫자 x 100줄 높이 위의 첫 발판으로 순간이동 (테스트용, 0 = 시작 위치, 6 = 574줄 블록 위)
+# 엔딩: 이동 범위 없는 V 발판을 밟으면 입력이 막히고 공주 앞까지 저절로 가서 껴안음 (시간 멈춤)
+#       하트가 뜬 뒤 THE END 화면 (시작화면 / 계속하기). 계속하기를 고르면 공주를 안은 채 평소처럼 움직임
 # ---------------------------------------------------------------
 
 # 탑 구간마다 배경 한 장 (화면 가운데 높이가 속한 구간의 배경을 그림)
 BACKGROUNDS = {'wood': 'asset/bg_low.png', 'brick': 'asset/bg_mid.png',
                'frozen': 'asset/bg_high.png', 'gold': 'asset/bg_top.png'}
 TELEPORT_KEYS = {SDLK_0: 0, SDLK_1: 100, SDLK_2: 200, SDLK_3: 300, SDLK_4: 400,
-                 SDLK_5: 500, SDLK_6: 600, SDLK_7: 700, SDLK_8: 800, SDLK_9: 900}     # 숫자 키 → 순간이동할 줄
+                 SDLK_5: 500, SDLK_6: 574, SDLK_7: 700, SDLK_8: 800, SDLK_9: 900}     # 숫자 키 → 순간이동할 줄 (6 = 꼭대기 아래 574줄 블록)
 SHOOTER_CLASSES = {'A': Archer, 'K': Gargoyle, 'F': FrostMage}  # 맵 글자 → 원거리 적
 
 
@@ -67,9 +71,9 @@ def run_title():
         update_canvas()
 
 
-def play(hud, pause):
+def play(hud, pause, end_screen):
     """게임 한 판. 일시정지 메뉴에서 고른 'restart' / 'main_menu' / 'quit'을 돌려줌 (창을 닫으면 'quit').
-    hud(최고기록)와 pause(메뉴 그림)는 판이 바뀌어도 이어서 쓰도록 밖에서 받음"""
+    hud(최고기록)와 pause·end_screen(메뉴 그림)은 판이 바뀌어도 이어서 쓰도록 밖에서 받음"""
     hide_cursor()
     tilemap = TileMap(ROOM_MAP, ROOM_ZONES)
     backgrounds = {zone: load_image(p) for zone, p in BACKGROUNDS.items()}
@@ -90,12 +94,21 @@ def play(hud, pause):
             if b == mb + 1 and c0 <= c <= c1:
                 mover.carry(shooter)
     princess = Princess(*tilemap.princess) if tilemap.princess else None
+    elevator = next((m for m in movers if m.is_ending_lift()), None)
+    ending = Ending(elevator, princess) if elevator and princess else None
     enemies = [Goblin(*pos) for pos in tilemap.goblins] + [Bat(*info) for info in tilemap.bats] + shooters
     bullets = []
     projectiles = []          # 적이 쏜 화살·불덩이·얼음 구슬
     camera = Camera(tilemap.height)
     camera.snap(player.y)
     play_time = 0.0           # 게임 시작부터 흐른 시간 (R을 누르면 0으로)
+
+    def new_player(x, y):
+        """R·순간이동으로 플레이어를 새로 만들 때. 엔딩 뒤라면 공주를 안은 채로"""
+        p = Player(x, y)
+        if ending and ending.carrying():
+            p.carry_princess()
+        return p
 
     paused = False            # 일시정지 메뉴가 열려 있는 동안 게임 계산(시간 포함)이 멈춤
     last = get_time()
@@ -109,7 +122,15 @@ def play(hud, pause):
         for e in get_events():
             if e.type == SDL_QUIT:
                 return 'quit'
-            if paused:
+            if ending and ending.panel_open():
+                # 엔딩 화면: 시작화면 / 계속하기 (다른 키는 안 받음)
+                choice = end_screen.handle_event(e)
+                if choice == 'main_menu':
+                    return 'main_menu'
+                if choice == 'continue':
+                    ending.finish(player)
+                    hide_cursor()
+            elif paused:
                 choice = pause.handle_event(e)
                 if choice == 'resume':
                     paused = False
@@ -121,14 +142,16 @@ def play(hud, pause):
                 pause.open()
                 show_cursor()
                 player.left = player.right = False      # 메뉴 중에 뗀 방향키 때문에 계속 걷지 않게
+            elif ending and ending.locks_input():
+                pass                                    # 엔딩 중에는 ESC 말고 아무 키도 안 받음
             elif e.type == SDL_KEYDOWN and e.key == SDLK_r:
-                player = Player(*tilemap.start)
+                player = new_player(*tilemap.start)
                 camera.snap(player.y)
                 play_time = 0.0
             elif e.type == SDL_KEYDOWN and e.key in TELEPORT_KEYS:
                 # 플레이어만 옮김 (함정·적은 그대로). 들고 있던 무기는 유지
                 weapon = player.weapon
-                player = Player(*tilemap.spot_from_row(TELEPORT_KEYS[e.key]))
+                player = new_player(*tilemap.spot_from_row(TELEPORT_KEYS[e.key]))
                 player.weapon = weapon
                 camera.snap(player.y)
             else:
@@ -137,7 +160,13 @@ def play(hud, pause):
         # 게임 계산: 지난 프레임부터 흐른 시간만큼 TICK 간격으로 나눠서 (FPS가 높으면 0번, 낮으면 여러 번)
         while not paused and lag >= TICK:
             lag -= TICK
-            play_time += TICK
+            if not (ending and ending.started):
+                play_time += TICK                       # 엔딩이 시작되면 시간 멈춤 (계속하기 뒤에도)
+            if ending:
+                was_open = ending.panel_open()
+                ending.update(TICK, player)             # 엔딩 발판을 밟았는지 확인, 저절로 걷기
+                if ending.panel_open() and not was_open:
+                    show_cursor()                       # 엔딩 화면은 마우스로도 고름
             for mover in movers:
                 mover.update(TICK, tilemap, player)      # 올라탄 플레이어를 먼저 옮긴 뒤 플레이어 이동
             player.update(TICK, tilemap)
@@ -192,9 +221,12 @@ def play(hud, pause):
             enemy.draw(cam)
         for bullet in bullets:
             bullet.draw(cam)
-        if princess:
-            princess.draw(cam)
-        player.draw(cam)
+        if ending and ending.hides_actors():
+            ending.draw(cam)                            # 플레이어·공주 대신 엔딩 그림
+        else:
+            if princess and not (ending and ending.carrying()):
+                princess.draw(cam)                      # 계속하기 뒤에는 플레이어 그림 속에 안겨 있음
+            player.draw(cam)
         if player.frozen > 0:
             Projectile.draw_frost(player.x, player.y + PLAYER_H / 2, get_time(), cam)
         for proj in projectiles:
@@ -204,6 +236,8 @@ def play(hud, pause):
         height_m = (player.y - tilemap.start[1]) / TILE
         hud.record(height_m)
         hud.draw(play_time, height_m, player.weapon)
+        if ending and ending.panel_open():
+            end_screen.draw(play_time)
         if paused:
             pause.draw()
         update_canvas()
@@ -213,11 +247,12 @@ def main():
     open_canvas(WIDTH, HEIGHT, full=FULLSCREEN)
     hud = Hud()               # 최고기록은 게임을 켜 둔 동안 유지
     pause = PauseMenu()
+    end_screen = EndScreen(hud)
     # 시작화면 → 게임. 일시정지 메뉴에서 다시 시작하면 새 판, 시작화면을 고르면 처음 화면으로
     while run_title() == 'start':
         result = 'restart'
         while result == 'restart':
-            result = play(hud, pause)
+            result = play(hud, pause, end_screen)
         if result == 'quit':
             break
     close_canvas()
