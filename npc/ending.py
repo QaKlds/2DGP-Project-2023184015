@@ -62,6 +62,11 @@ class Ending:
         if self.image is None:
             self.image = load_image(SHEET)
 
+    def load_extra(self, data):
+        """저장된 게임을 불러온 뒤 (core/save_game): 엔딩이 시작된 뒤였으면 엔딩 그림을 불러 둠"""
+        if self.state is not None and self.image is None:
+            self.image = load_image(SHEET)
+
     def finish(self, player):
         """엔딩 화면에서 계속하기: 껴안은 그림의 주인공 자리에서 공주를 안은 플레이어로 바꿈"""
         self.state = 'done'

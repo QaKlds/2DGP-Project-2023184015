@@ -3,6 +3,7 @@ from pico2d import (load_image, SDL_KEYDOWN, SDL_KEYUP,
 
 from core.anim import Anim, STAND_FOOT_ROW
 from player.ice_case import IceCase
+from core import save_game
 from config import (TICK, CELL, SCALE, FOOT_IN_CELL, PLAYER_HALF_W, PLAYER_H,
                     MOVE_SPEED, JUMP_SPEED, JUMP_CUT_SPEED, GRAVITY, MAX_FALL_SPEED,
                     ICE_ACCEL, ICE_FRICTION, ICE_EDGE_SPEED, ICE_LANDING_SPEED, ICE_HELPLESS_DECEL, INVINCIBLE_TIME, GUN_RECOIL_UP, GUN_RECOIL_BACK,
@@ -81,6 +82,22 @@ class Player:
         sheet = load_image(CARRY_SHEET)
         self.anims = make_anims({name: (sheet, row) for name, row in CARRY_ROWS.items()})
         self.carrying = True
+
+    # ---------------- 저장 ----------------
+    def save_extra(self):
+        """core/save_game이 자동으로 못 챙기는 것: 얼어붙은 자세(애니메이션은 이름으로), 몸을 감싼 얼음"""
+        pose = None
+        if self.frozen_pose:
+            anim, frame = self.frozen_pose
+            pose = (next(name for name, a in self.anims.items() if a is anim), frame)
+        return {'frozen_pose': pose, 'ice': save_game.snapshot(self.ice)}
+
+    def load_extra(self, data):
+        pose = data.get('frozen_pose')
+        self.frozen_pose = (self.anims[pose[0]], pose[1]) if pose else None
+        if 'ice' in data:
+            save_game.restore(self.ice, data['ice'])
+        self.left = self.right = False         # 저장할 때 누르고 있던 방향키는 이어지지 않음
 
     # ---------------- 상태 ----------------
     def set_state(self, state):

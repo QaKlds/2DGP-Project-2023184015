@@ -10,6 +10,7 @@ from core.collision import overlap
 from core.tilemap import TileMap
 from core.tower import Tower
 from core.outside import Outside
+from core import save_game
 from player.player import Player
 from player.bullet import Bullet
 from enemies.goblin import Goblin
@@ -39,6 +40,8 @@ from ui.door_hint import DoorHint
 #   ←→ : 이동          ↑ : 점프 (짧게 누르면 낮은 점프)      Z : 공격
 #   TAB : 무기 교체 (칼 <-> 총)       X : 제자리 넘어지기
 #   R   : 시작 위치(탑 밖 문 앞)로 돌아가기        ESC : 일시정지 메뉴 (계속하기 / 다시 시작 / 시작화면 / 종료, ESC 다시 누르면 계속)
+# 저장: 일시정지 메뉴에서 시작화면·종료를 고르거나 창을 닫으면 모든 상태를 save.json에 저장, 다음에 START 하면 이어서 함.
+#       일시정지 메뉴의 다시 시작은 저장을 지우고 새 판 (맵을 고친 뒤에는 저장이 맞지 않아 새 판으로 시작)
 #   0~9 : 그 숫자 x 100줄 높이 위의 첫 발판으로 순간이동 (테스트용, 0 = 탑 안 1층 문 앞, 6 = 574줄 블록 위)
 # 엔딩: 이동 범위 없는 V 발판을 밟으면 입력이 막히고 공주 앞까지 저절로 가서 껴안음 (시간 멈춤)
 #       하트가 뜬 뒤 THE END 화면 (시작화면 / 계속하기). 계속하기를 고르면 공주를 안은 채 평소처럼 움직임
@@ -105,7 +108,8 @@ def run_title():
 
 def play(hud, pause, end_screen):
     """게임 한 판. 일시정지 메뉴에서 고른 'restart' / 'main_menu' / 'quit'을 돌려줌 (창을 닫으면 'quit').
-    hud(최고기록)와 pause·end_screen(메뉴 그림)은 판이 바뀌어도 이어서 쓰도록 밖에서 받음"""
+    hud(최고기록)와 pause·end_screen(메뉴 그림)은 판이 바뀌어도 이어서 쓰도록 밖에서 받음.
+    저장 파일이 있으면 저장된 상태에서 이어서 함"""
     hide_cursor()
     tilemap = TileMap(ROOM_MAP, ROOM_ZONES)
     backgrounds = [load_image(p) for p in BACKGROUNDS]
@@ -162,6 +166,49 @@ def play(hud, pause, end_screen):
         player.weapon, player.facing = weapon, facing
         camera.snap(player.y)
 
+    signature = save_game.map_signature(ROOM_MAP)
+
+    def save():
+        """지금 게임 상태를 모두 저장 파일에 씀 (일시정지 메뉴로 나가거나 창을 닫을 때)"""
+        snaps = lambda objs: [save_game.snapshot(o) for o in objs]
+        save_game.write({
+            'map': signature,
+            'play_time': play_time, 'inside': inside, 'roof_view': roof_view,
+            'walls_open': tilemap.walls_open, 'camera_y': camera.y, 'best': hud.best,
+            'player': save_game.snapshot(player),
+            'enemies': snaps(enemies), 'crumbles': snaps(crumbles), 'movers': snaps(movers),
+            'lasers': snaps(lasers), 'mines': snaps(mines),
+            'bullets': snaps(bullets), 'projectiles': snaps(projectiles),
+            'princess': save_game.snapshot(princess) if princess else None,
+            'ending': save_game.snapshot(ending) if ending else None,
+            'door_hint': save_game.snapshot(door_hint),
+        })
+
+    data = save_game.read(signature)
+    if data:
+        # 저장된 상태로 이어하기: 같은 맵으로 새로 만든 객체들에 저장된 값을 덮어씀
+        play_time, inside, roof_view = data['play_time'], data['inside'], data['roof_view']
+        tilemap.walls_open = data['walls_open']
+        hud.best = max(hud.best, data['best'])
+        if ending and data['ending']:
+            save_game.restore(ending, data['ending'])      # 공주를 안았는지에 따라 플레이어 그림이 달라서 먼저
+        if princess and data['princess']:
+            save_game.restore(princess, data['princess'])
+        player = new_player(player.x, player.y)
+        save_game.restore(player, data['player'])
+        save_game.restore_list(enemies, data['enemies'])
+        save_game.restore_list(crumbles, data['crumbles'])
+        save_game.restore_list(movers, data['movers'])
+        save_game.restore_list(lasers, data['lasers'])
+        save_game.restore_list(mines, data['mines'])
+        bullets = [Bullet(d['x'], d['y'], d['dir']) for d in data['bullets']]
+        save_game.restore_list(bullets, data['bullets'])
+        projectiles = [Projectile(d['kind'], d['x'], d['y'], d['vx'], d['vy'], d['gravity'])
+                       for d in data['projectiles']]
+        save_game.restore_list(projectiles, data['projectiles'])
+        save_game.restore(door_hint, data['door_hint'])
+        camera.y = data['camera_y']
+
     paused = False            # 일시정지 메뉴가 열려 있는 동안 게임 계산(시간 포함)이 멈춤
     last = get_time()
     lag = 0.0                 # 아직 계산하지 못한 시간 (TICK 만큼씩 꺼내서 계산)
@@ -173,6 +220,7 @@ def play(hud, pause, end_screen):
 
         for e in get_events():
             if e.type == SDL_QUIT:
+                save()                                  # 창을 닫아도 저장
                 return 'quit'
             if fade.active() and e.type == SDL_KEYDOWN:
                 continue                                # 문을 드나드는 중에는 키를 안 받음 (뗀 키는 받음)
@@ -189,7 +237,11 @@ def play(hud, pause, end_screen):
                 if choice == 'resume':
                     paused = False
                     hide_cursor()
+                elif choice == 'restart':
+                    save_game.delete()                  # 새 판: 저장을 지움
+                    return choice
                 elif choice:
+                    save()                              # 시작화면 / 종료: 지금 상태를 저장하고 나감
                     return choice
             elif e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE:
                 paused = True

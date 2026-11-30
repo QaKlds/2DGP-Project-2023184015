@@ -146,3 +146,5 @@ ICE_CRACK_TIME = 0.25             # 풀리기 이만큼(초) 전부터 얼음에
 ICE_SHATTER_FPS = 20              # 풀릴 때 얼음이 깨져 흩어지는 속도 (초당 장 수, 3장)
 MINE_FREEZE_TIME = FREEZE_TIME    # 얼음 구간 지뢰를 밟으면 얼어붙는 시간 (초)
 PROJECTILE_LIFE = 6.0             # 투사체가 아무것도 안 맞고 사라지기까지 (초)
+
+SAVE_FILE = 'save.json'          # 일시정지 메뉴로 나가거나 창을 닫을 때 게임 상태를 저장하는 파일 (START 하면 이어서 함)
