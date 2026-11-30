@@ -70,7 +70,7 @@ PLAYER_H = 66
 # 이동 수치 (800x600 / 배율 1 에서 맞춘 값 x SCALE)
 MOVE_SPEED = 300 * SCALE      # px/s
 # 점프: 꾹 누르면 약 4칸(192px) 높이, 같은 높이로 약 7칸 멀리. 공중에 떠 있는 시간 약 0.77초 (올라갈 때·내려올 때 똑같이 천천히)
-JUMP_SPEED = 680 * SCALE      # px/s  (꾹 누를 때 최대 점프)
+JUMP_SPEED = 696 * SCALE      # px/s  (꾹 누를 때 최대 점프)
 JUMP_CUT_SPEED = JUMP_SPEED / 3   # px/s  (상승 중 키를 떼면 이 속도로 줄임 → 낮은 점프)
 GRAVITY = 1765 * SCALE        # px/s^2  (점프·낙하·날아가기 모두 같은 중력)
 MAX_FALL_SPEED = 1700         # px/s  떨어지는 최고 속도 (가만히 떨어지기 시작해서 약 546px, 11칸 남짓이면 도달 → 그만큼 떨어지면 넘어짐)
@@ -80,6 +80,7 @@ ICE_ACCEL = 900               # 얼음 위에서 원하는 속도까지 붙는 �
 ICE_FRICTION = 500            # 얼음 위에서 키를 뗐을 때 감속 (작을수록 오래 미끄러짐)
 ICE_EDGE_SPEED = 150          # 얼음 끝에 걸쳐 있으면 바깥으로 미끄러져 떨어지는 속도 (px/s)
 ICE_LANDING_SPEED = MOVE_SPEED / 3   # 얼음(미끄러운 상태)에 착지하는 순간 가로 속도를 이 값까지 줄임 → 다시 가속
+ICE_HELPLESS_DECEL = 0.5     # 얼음 위에서 넘어지거나 언 채 미끄러질 때 감속 배율 (작을수록 멀리 미끄러짐)
 
 # 경사면 (밟으면 조작할 수 없고 아래쪽으로 미끄러짐)
 SLOPE_SPEED = MOVE_SPEED * 1.2    # 미끄러지는 최고 속도 (px/s)

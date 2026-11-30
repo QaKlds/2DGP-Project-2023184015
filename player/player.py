@@ -5,7 +5,7 @@ from core.anim import Anim, STAND_FOOT_ROW
 from player.ice_case import IceCase
 from config import (TICK, CELL, SCALE, FOOT_IN_CELL, PLAYER_HALF_W, PLAYER_H,
                     MOVE_SPEED, JUMP_SPEED, JUMP_CUT_SPEED, GRAVITY, MAX_FALL_SPEED,
-                    ICE_ACCEL, ICE_FRICTION, ICE_EDGE_SPEED, ICE_LANDING_SPEED, INVINCIBLE_TIME, GUN_RECOIL_UP, GUN_RECOIL_BACK,
+                    ICE_ACCEL, ICE_FRICTION, ICE_EDGE_SPEED, ICE_LANDING_SPEED, ICE_HELPLESS_DECEL, INVINCIBLE_TIME, GUN_RECOIL_UP, GUN_RECOIL_BACK,
                     FALL_HEIGHT_SLIDE, SLOPE_SPEED, SLOPE_ACCEL, SLOPE_AIR_DECEL, KNOCK_BOUNCE_UP, KNOCK_SLIDE_DECEL, TILE)
 from core.tilemap import FLOOR_SLOPES, SLOPES, PEAK
 
@@ -59,7 +59,6 @@ class Player:
         self.weapon = 'sword'
         self.on_ground = True
         self.on_ice = False
-        self.from_ice = False          # 마지막으로 서 있던 땅이 얼음이었는지 (공중에서는 떠나기 직전 땅)
         self.on_slope = 0              # 서 있는 경사면이 올라가는 방향 (1: 오른쪽이 높음, -1: 왼쪽이 높음, 0: 경사면 아님)
         self.wedged = False            # 경사면 골짜기에 끼어 미끄러지지 않고 서 있는 중 (내려갈 쪽이 막힘)
         self.invincible = 0.0          # 남은 무적 시간 (맞은 순간부터 INVINCIBLE_TIME 동안 다시 안 맞음)
@@ -227,6 +226,8 @@ class Player:
                     self.vx = approach(self.vx, out * ICE_EDGE_SPEED, ICE_ACCEL * dt)
             elif self.is_slippery():
                 rate = ICE_ACCEL if target != 0 else ICE_FRICTION
+                if self.frozen > 0 and self.on_ice:
+                    rate *= ICE_HELPLESS_DECEL      # 얼음 위에서 언 채 미끄러지면 덜 줄어듦
                 self.vx = approach(self.vx, target, rate * dt)
             else:
                 self.vx = target
@@ -234,6 +235,7 @@ class Player:
             self.vx = target            # 공중 조작 (넘어져 날아가는 중에는 속도 유지)
 
         # 이동 + 충돌 (조금씩 나눠서)
+        helpless = ICE_HELPLESS_DECEL if self.on_ice else 1.0     # 얼음 위에서 넘어져 미끄러지면 덜 줄어듦
         remaining = dt
         while remaining > 0:
             step = min(MAX_STEP, remaining)
@@ -247,9 +249,9 @@ class Player:
                 # 경사면 아래쪽으로 점점 빨라지며 미끄러짐
                 self.vx = approach(self.vx, -self.on_slope * SLOPE_SPEED, SLOPE_ACCEL * step)
             if self.on_ground and self.state == 'fall_height':
-                self.vx = approach(self.vx, 0.0, self.slide_decel * step)   # 넘어지며 미끄러지다 점점 멈춤
+                self.vx = approach(self.vx, 0.0, self.slide_decel * helpless * step)   # 넘어지며 미끄러지다 점점 멈춤
             elif self.on_ground and self.state == 'down' and not self.on_slope:
-                self.vx = approach(self.vx, 0.0, KNOCK_SLIDE_DECEL * step)  # 누운 채 미끄러지다 점점 멈춤
+                self.vx = approach(self.vx, 0.0, KNOCK_SLIDE_DECEL * helpless * step)  # 누운 채 미끄러지다 점점 멈춤
             if self.recoil > 0 and self.recoil < step:
                 step_x = self.recoil                # 반동이 끝나는 순간까지만 밀림
             else:
@@ -314,6 +316,8 @@ class Player:
             return
         prev_b, prev_t = self.y, self.y + PLAYER_H
         self.y += dy
+        # 움직이는 발판은 머리 위로 미끄러져 들어오거나 내려와서, 지난 위치에서 이미 머리와 겹쳐 있을 수 있음
+        movers = {rect for p in tilemap.platforms for rect, _ in p.solid_rects()} if dy > 0 else ()
         for (l, b, r, t), ice in tilemap.solids_in(*self.hitbox()):
             if dy < 0 and prev_b >= t - 0.01:
                 if l <= self.x <= r and tilemap.at(int(l // TILE), int(t // TILE)) in FLOOR_SLOPES:
@@ -326,7 +330,8 @@ class Player:
                     self.on_landed(impact, tilemap)
                     if self.vy > 0:
                         return              # 착지하자마자 튀어 오름 (같은 높이의 다른 블록에 다시 착지하지 않게)
-            elif dy > 0 and prev_t <= b + 0.01:
+            elif dy > 0 and (prev_t <= b + 0.01 or ((l, b, r, t) in movers and prev_b < b)):
+                # 머리가 블록에 닿음 (발판이면 발이 발판 밑에 있는 한 이미 겹쳐 있어도 아래로 밀어냄)
                 self.y = b - PLAYER_H
                 self.vy = 0.0
         if dy < 0 and not self.on_ground and self.wide_support(tilemap):
@@ -521,9 +526,9 @@ class Player:
                 self.recoil = 0.0
                 if self.state in KNOCKED:
                     self.lie_flat(tilemap, move=False)  # 넘어진 채로 닿으면 누운 채 미끄러짐 (경사면에서 벗어나지 않게 위치는 그대로)
-                elif impact <= -MAX_FALL_SPEED:
+                elif impact <= -MAX_FALL_SPEED and self.frozen <= 0:
                     # 최고 속도로 떨어지다 경사면에 닿음: 평지처럼 넘어지되, 누운 채로 경사면을 미끄러져 내려감
-                    self.frozen = 0.0
+                    # (얼어 있으면 언 자세 그대로 미끄러짐)
                     self.set_state('down')
                 else:
                     self.set_state('slide')
@@ -622,23 +627,22 @@ class Player:
             self.slide_fly = True           # 얼음 위를 미끄러지다 끝에서 떨어짐: 미끄러지던 속도를 이어감
         self.on_ground = bool(under)
         self.on_ice = any(ice for _, ice in under)
-        if self.on_ground:
-            self.from_ice = self.on_ice
 
     def on_landed(self, impact_vy, tilemap):
         """땅에 닿은 순간. impact_vy = 닿기 직전의 세로 속도(음수 = 아래로)"""
         feet = (self.x - PLAYER_HALF_W, self.y - 1, self.x + PLAYER_HALF_W, self.y)
-        if not self.from_ice and any(ice for _, ice in tilemap.solids_in(*feet)):
-            # 보통 땅에서 뛰어 얼음에 내려앉으면 공중 속도를 이어받지 않고 낮은 속도부터 다시 가속.
-            # 얼음에서 뛰었다 얼음에 내려앉으면 미끄러지던 속도 그대로 (높이 떨어져 넘어질 때 미끄러지는 속도는 아래에서 따로 정함)
+        if self.frozen <= 0 and self.state not in KNOCKED and any(ice for _, ice in tilemap.solids_in(*feet)):
+            # 얼음에 내려앉으면 공중 속도를 이어받지 않고 낮은 속도부터 다시 가속
+            # (얼어 있거나 넘어져 있으면 - 경사면을 누운 채 내려와 얼음 바닥에 닿을 때 등 - 그 속도 그대로 미끄러짐)
+            # (높이 떨어져 넘어질 때 미끄러지는 속도는 아래에서 따로 정함)
             self.vx = max(-ICE_LANDING_SPEED, min(ICE_LANDING_SPEED, self.vx))
         s = self.state
         if impact_vy <= -MAX_FALL_SPEED and s in KNOCKED:
             self.bounce_back(tilemap)                # 넘어진 채로 다시 높이 떨어짐: 누운 채 튀어 오르며 뒤로 밀림
-        elif impact_vy <= -MAX_FALL_SPEED:
-            # 최고 속도로 떨어지다 땅에 닿음: 공격·함정에 맞아 날아가는 중이어도 뒤로 넘어짐 (얼어 있었으면 얼음이 깨짐)
+        elif impact_vy <= -MAX_FALL_SPEED and self.frozen <= 0:
+            # 최고 속도로 떨어지다 땅에 닿음: 공격·함정에 맞아 날아가는 중이어도 뒤로 넘어짐
+            # (얼어 있으면 넘어지지 않고 언 자세 그대로 내려앉음)
             self.recoil = 0.0
-            self.frozen = 0.0
             self.set_state('fall_height')
             # 넘어지는 애니메이션 동안 FALL_HEIGHT_SLIDE 만큼 뒤로 미끄러지다 멈추도록 (일정하게 감속)
             duration = self.anims['fall_height'].duration
@@ -651,8 +655,10 @@ class Player:
             # 공중 공격 스프라이트는 그림 안에서 위로 떠 있으므로,
             # 착지하면 진행된 비율만큼 지상 공격 애니메이션으로 이어서 재생
             progress = self.t / self.anims['jump_' + self.weapon].duration
+            fired = self.fired
             self.set_state('attack')
             self.t = progress * self.anims[self.weapon].duration
+            self.fired = fired                  # 공중에서 이미 쐈으면 이어지는 지상 동작에서 또 쏘지 않음
 
     def lie_flat(self, tilemap, move=True):
         """누운 상태로 바꿈 (넘어지는 중이었으면 누운 몸 위치로 옮김)"""

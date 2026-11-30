@@ -19,7 +19,7 @@ OPPOSITE = {'right': 'left', 'left': 'right', 'up': 'down', 'down': 'up'}
 
 # 상태별 시간(초)
 PERIODIC = {'idle': 1.5, 'charge': 0.5, 'fire': 1.0}
-DETECT = {'charge': 0.35, 'fire': 0.7, 'cooldown': 0.8}
+DETECT = {'charge': 0.35, 'fire': 0.3, 'cooldown': 0.8}     # 발사는 점프 한 번보다 짧게
 
 BEAM_THICK = 14          # 피격 판정 두께(px)
 BEAM_SRC = 32            # 빔 이미지 한 칸 크기
