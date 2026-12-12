@@ -7,6 +7,7 @@ class Archer(Shooter):
     """고블린 궁수: 고블린처럼 순찰하다가 바라보는 쪽 같은 높이에 플레이어가 보이면
     멈춰서 활을 당기고(예고) 직선으로 화살을 쏨"""
     SHEET = 'asset/enemy/archer_right.png'
+    SHOT_SOUND = 'bow'
     IDLE_FRAMES, IDLE_FPS = 6, 10        # 대기 줄 = 걷는 동작
     FOOT_ROW = 85
     SHOOT_ORIGIN = (80, 62)

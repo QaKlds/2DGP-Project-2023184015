@@ -57,6 +57,7 @@ class Laser:
         self.sense_rect = self._lane_rect(TILE)               # 감지 범위는 한 칸 두께
 
         self.state = 'idle'
+        self.sounds = []                                      # 이번에 낸 효과음 이름 (게임 루프가 가져가서 재생)
         self.touching = False                                 # 지난 프레임에 빔이 플레이어에 닿아 있었는지
         # 주기형 포탑끼리 박자가 겹치지 않게 시작 시간을 조금씩 어긋나게
         self.t = (col * 0.37 + row * 0.23) % PERIODIC['idle'] if mode == 'periodic' else 0.0
@@ -74,7 +75,19 @@ class Laser:
 
     # ---------------- 갱신 ----------------
     def set_state(self, s):
+        if s == 'charge':
+            self.sounds.append('laser_on')                    # 충전 시작: 곧 쏜다는 신호
+        elif self.state == 'fire':
+            self.sounds.append('laser_off')                   # 빔이 꺼짐
         self.state, self.t = s, 0.0
+
+    def sound_rect(self):
+        """소리가 나는 곳: 발사 장치 칸 + 빔이 지나가는 줄"""
+        l, b, r, t = self.col * TILE, self.row * TILE, (self.col + 1) * TILE, (self.row + 1) * TILE
+        if self.beam_rect:
+            l, b = min(l, self.beam_rect[0]), min(b, self.beam_rect[1])
+            r, t = max(r, self.beam_rect[2]), max(t, self.beam_rect[3])
+        return l, b, r, t
 
     def update(self, dt, player):
         self.t += dt

@@ -5,7 +5,7 @@ from sdl2 import SDL_SetWindowFullscreen, SDL_WINDOW_FULLSCREEN_DESKTOP, SDL_Ren
 from config import (WIDTH, HEIGHT, FULLSCREEN, TILE, PLAYER_H, TICK, MAX_FRAME_TIME,
                     DOOR_X, DOOR_HALF_W, OUTSIDE_GROUND,
                     TOWER_DIR, OUTSIDE_PIECES, ROOF_VIEW_TIME, ROOF_OFFSET,
-                    TOWER_INNER_COL, TOWER_INNER_COLS, PAVILION_GAP_COLS)
+                    TOWER_INNER_COL, TOWER_INNER_COLS, PAVILION_GAP_COLS, SFX_FAR, SFX_FAR_SCALE)
 from level_data import ROOM_MAP, ROOM_ZONES
 from core.camera import Camera
 from core.collision import overlap
@@ -13,6 +13,7 @@ from core.tilemap import TileMap
 from core.tower import Tower
 from core.outside import Outside
 from core import save_game
+from core.sound import Sound
 from player.player import Player
 from player.bullet import Bullet
 from enemies.goblin import Goblin
@@ -31,12 +32,13 @@ from npc.ending import Ending
 from ui.hud import Hud
 from ui.pause import PauseMenu
 from ui.title import TitleScreen
+from ui.sound_settings import SoundSettings
 from ui.end_screen import EndScreen
 from ui.fade import Fade
 from ui.door_hint import DoorHint
 
 # ---------------------------------------------------------------
-# 시작화면: ↑↓ 또는 마우스로 고르고 Enter / Z / 클릭으로 결정 (START = 게임 시작, QUIT·ESC = 종료)
+# 시작화면: ↑↓ 또는 마우스로 고르고 Enter / Z / 클릭으로 결정 (START = 게임 시작, SOUND = 볼륨 설정 창, QUIT·ESC = 종료)
 # 게임 (함정 + 적 테스트). 탑 밖 문 앞에서 시작
 #   Z (1층 가운데 문 앞) : 탑에 들어가기 / 밖으로 나가기 (화면이 어두워졌다 밝아짐, 칼은 안 휘두름)
 #   ←→ : 이동          ↑ : 점프 (짧게 누르면 낮은 점프)      Z : 공격
@@ -64,6 +66,18 @@ def draw_background(images, cam_y, tilemap):
     img.draw(WIDTH / 2, HEIGHT / 2, WIDTH, WIDTH)
 
 
+def sound_scale(rect, cam_y, player):
+    """적·함정 소리 크기 비율: 화면에 안 보이면 0, 보이면 플레이어와 가까울수록 1 (SFX_FAR 거리에서 SFX_FAR_SCALE)"""
+    l, b, r, t = rect
+    if t < cam_y or b > cam_y + HEIGHT:
+        return 0.0
+    px, py = player.x, player.y + PLAYER_H / 2
+    dx = max(l - px, 0, px - r)
+    dy = max(b - py, 0, py - t)
+    near = 1 - min(1.0, (dx * dx + dy * dy) ** 0.5 / SFX_FAR)
+    return SFX_FAR_SCALE + (1 - SFX_FAR_SCALE) * near
+
+
 def door_floor(tilemap):
     """탑 안 1층 문 앞 바닥 높이 (문 칸에서 맨 아래부터 이어진 블록 바로 위)"""
     c, b = int(DOOR_X // TILE), 0
@@ -87,9 +101,11 @@ def make_pavilion(tilemap):
     return Pavilion((right_col + 1) * TILE, (b + 1) * TILE)
 
 
-def run_title():
-    """시작화면을 보여주고 고른 메뉴('start' / 'quit')를 돌려줌"""
+def run_title(sound):
+    """시작화면을 보여주고 고른 메뉴('start' / 'quit')를 돌려줌. SOUND를 고르면 그 위에 소리 설정 창을 띄움"""
     title = TitleScreen()
+    panel = None              # 열려 있는 소리 설정 창 (열려 있으면 입력은 창으로만)
+    sound.start_music('title')
     show_cursor()
     last = get_time()
     while True:
@@ -97,21 +113,34 @@ def run_title():
         dt = min(now - last, MAX_FRAME_TIME)
         last = now
         for e in get_events():
-            if e.type == SDL_QUIT or (e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE):
+            if e.type == SDL_QUIT:
+                if panel:
+                    sound.save_levels()
+                return 'quit'
+            if panel:
+                if panel.handle_event(e) == 'close':
+                    panel = None
+                continue
+            if e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE:
                 return 'quit'
             choice = title.handle_event(e)
-            if choice:
+            if choice == 'sound':
+                panel = SoundSettings(sound)
+            elif choice:
                 return choice
         title.update(dt)
         clear_canvas()
         title.draw()
+        if panel:
+            panel.draw()
         update_canvas()
 
 
-def play(hud, pause, end_screen):
+def play(hud, pause, end_screen, sound=None):
     """게임 한 판. 일시정지 메뉴에서 고른 'restart' / 'main_menu' / 'quit'을 돌려줌 (창을 닫으면 'quit').
     hud(최고기록)와 pause·end_screen(메뉴 그림)은 판이 바뀌어도 이어서 쓰도록 밖에서 받음.
-    저장 파일이 있으면 저장된 상태에서 이어서 함"""
+    저장 파일이 있으면 저장된 상태에서 이어서 함. sound: 효과음·바람 소리를 낼 Sound (없으면 소리 없음)"""
+    sound = sound or Sound()
     hide_cursor()
     tilemap = TileMap(ROOM_MAP, ROOM_ZONES)
     backgrounds = [load_image(p) for p in BACKGROUNDS]
@@ -138,6 +167,8 @@ def play(hud, pause, end_screen):
         for mover, (c0, c1, mb, *_) in zip(movers, tilemap.movers):
             if b == mb + 1 and c0 <= c <= c1:
                 mover.carry(shooter)
+    for mover in movers:
+        mover.start_random()                            # 새 판마다 범위 안 아무 자리에서 출발 (이어하기면 아래에서 저장된 자리로)
     princess = Princess(*tilemap.princess) if tilemap.princess else None
     goal_m = (princess.y - tilemap.start[1]) / TILE if princess else None     # 공주가 선 꼭대기 바닥까지 높이 (HUD 진행률 100%)
     elevator = next((m for m in movers if m.is_ending_lift()), None)
@@ -213,12 +244,14 @@ def play(hud, pause, end_screen):
         camera.y = data['camera_y']
 
     paused = False            # 일시정지 메뉴가 열려 있는 동안 게임 계산(시간 포함)이 멈춤
+    sound_panel = None        # 일시정지 메뉴에서 연 소리 설정 창 (열려 있으면 입력은 창으로만, ESC는 창만 닫음)
     last = get_time()
     lag = 0.0                 # 아직 계산하지 못한 시간 (TICK 만큼씩 꺼내서 계산)
     while True:
         now = get_time()
+        dt_frame = min(now - last, MAX_FRAME_TIME)
         if not paused:
-            lag += min(now - last, MAX_FRAME_TIME)
+            lag += dt_frame
         last = now
 
         for e in get_events():
@@ -235,11 +268,17 @@ def play(hud, pause, end_screen):
                 if choice == 'continue':
                     ending.finish(player)
                     hide_cursor()
+            elif paused and sound_panel:
+                if sound_panel.handle_event(e) == 'close':
+                    sound_panel = None
             elif paused:
                 choice = pause.handle_event(e)
-                if choice == 'resume':
+                if choice == 'sound':
+                    sound_panel = SoundSettings(sound, 'pause')
+                elif choice == 'resume':
                     paused = False
                     hide_cursor()
+                    sound.resume_effects()
                 elif choice == 'restart':
                     save_game.delete()                  # 새 판: 저장을 지움
                     return choice
@@ -248,8 +287,10 @@ def play(hud, pause, end_screen):
                     return choice
             elif e.type == SDL_KEYDOWN and e.key == SDLK_ESCAPE:
                 paused = True
+                sound_panel = None
                 pause.open()
                 show_cursor()
+                sound.pause_effects()                   # 효과음만 멈춤 (배경음악은 그대로)
                 player.left = player.right = False      # 메뉴 중에 뗀 방향키 때문에 계속 걷지 않게
             elif ending and ending.locks_input():
                 pass                                    # 엔딩 중에는 ESC 말고 아무 키도 안 받음
@@ -346,6 +387,30 @@ def play(hud, pause, end_screen):
                 tilemap.walls_open = False
                 roof_view = 0.0
 
+        # 소리: 이번에 플레이어가 낸 효과음, 떨어지는 속도에 맞춘 바람 소리,
+        # 화면에 보이는 적·레이저가 낸 효과음과 발사 중인 레이저 반복음 (멀수록 작게)
+        if not paused:
+            for name in player.sounds:
+                sound.play(name)
+            falling = -player.vy if not player.on_ground and player.vy < 0 else 0.0
+            sound.update_wind(dt_frame, falling)
+            loop = 0.0
+            if inside:
+                for src in shooters + lasers:
+                    if not src.sounds:
+                        continue
+                    scale = sound_scale(src.sound_rect(), camera.y, player)
+                    if scale > 0:
+                        for name in src.sounds:
+                            sound.play(name, scale)
+                for laser in lasers:
+                    if laser.state == 'fire':
+                        loop = max(loop, sound_scale(laser.sound_rect(), camera.y, player))
+            sound.update_laser_loop(loop)
+        player.sounds.clear()
+        for src in shooters + lasers:
+            src.sounds.clear()
+
         clear_canvas()
         if inside:
             cam = int(camera.y)
@@ -393,7 +458,10 @@ def play(hud, pause, end_screen):
             end_screen.draw(play_time)
         fade.draw()
         if paused:
-            pause.draw()
+            if sound_panel:
+                sound_panel.draw()
+            else:
+                pause.draw()
         update_canvas()
 
 
@@ -412,11 +480,15 @@ def main():
     hud = Hud()               # 최고기록은 게임을 켜 둔 동안 유지
     pause = PauseMenu()
     end_screen = EndScreen(hud)
+    sound = Sound()
     # 시작화면 → 게임. 일시정지 메뉴에서 다시 시작하면 새 판, 시작화면을 고르면 처음 화면으로
-    while run_title() == 'start':
+    # 배경음악: 시작화면은 bgm_title, 게임 중은 bgm_tower (다시 시작하면 처음부터). 시작화면·일시정지 SOUND에서 볼륨 비율을 바꿈
+    while run_title(sound) == 'start':
         result = 'restart'
         while result == 'restart':
-            result = play(hud, pause, end_screen)
+            sound.start_music('tower')
+            result = play(hud, pause, end_screen, sound)
+            sound.stop_music()
         if result == 'quit':
             break
     close_canvas()

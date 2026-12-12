@@ -1,0 +1,30 @@
+{
+  "files": [
+    "step.wav",
+    "sword_swing_1.wav",
+    "sword_swing_2.wav",
+    "sword_swing_3.wav",
+    "gun_shot_1.wav",
+    "gun_shot_2.wav",
+    "land_heavy.wav",
+    "bow_shot_1.wav",
+    "bow_shot_2.wav",
+    "gargoyle_fire.wav",
+    "laser_on.wav",
+    "laser_loop.wav",
+    "laser_off.wav",
+    "fall_wind_loop.wav"
+  ],
+  "use": {
+    "sword_swing_1..3": "random one on sword frame 0",
+    "gun_shot_1..2": "on the firing frame",
+    "fall_wind_loop": "loop while falling faster than a threshold, fade out on landing",
+    "step": "every foot contact (walk frames 1 and 4), all floors",
+    "land_heavy": "landing after a long fall (butt-sit); dry dull thud",
+    "bow_shot_1..2": "archer fires an arrow",
+    "gargoyle_fire": "gargoyle spits a fireball",
+    "laser_on": "laser starts charging",
+    "laser_loop": "loop while any visible laser is firing",
+    "laser_off": "laser beam ends"
+  }
+}

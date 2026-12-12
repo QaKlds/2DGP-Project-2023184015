@@ -11,7 +11,7 @@ LAYERS = ['title_sky', 'title_clouds_far', 'title_tower', 'title_clouds_near', '
 CLOUD_SPEED = {'title_clouds_far': 8, 'title_clouds_near': 20}    # 왼쪽으로 흘러가는 속도 (px/s, 가로로 이어 붙임)
 LOGO_POS = (80, 72)
 CONTROLS_POS = (80, 748)        # 조작법 패널 (아래 끝이 땅 위 1008px에 오도록)
-BUTTONS = [('start', (210, 460)), ('quit', (210, 568))]      # 위에서부터 메뉴 순서
+BUTTONS = [('start', (210, 420)), ('sound', (210, 524)), ('quit', (210, 628))]      # 위에서부터 메뉴 순서 (아래 끝이 조작법 패널 위 40px)
 TORCH_FRAMES, TORCH_W, TORCH_H, TORCH_FPS = 6, 32, 48, 10
 TORCH_POS = [(1184, 904), (1400, 904)]
 STAR_FRAMES, STAR_SIZE, STAR_FPS = 6, 18, 8
@@ -20,8 +20,8 @@ STAR_AREA = (0, 0, WIDTH, 420)  # 반짝이는 별이 생기는 범위 (왼쪽, 
 
 
 class TitleScreen(ButtonMenu):
-    """시작화면: 배경(하늘·구름·탑·땅) 위에 로고, START/QUIT 메뉴, 조작법 패널.
-    ↑↓ 또는 마우스로 고르고 Enter·Z·클릭으로 결정. handle_event가 'start' / 'quit'을 돌려줌"""
+    """시작화면: 배경(하늘·구름·탑·땅) 위에 로고, START/SOUND/QUIT 메뉴, 조작법 패널.
+    ↑↓ 또는 마우스로 고르고 Enter·Z·클릭으로 결정. handle_event가 'start' / 'sound' / 'quit'을 돌려줌"""
     def __init__(self):
         img = lambda name: load_image(f'{DIR}/{name}.png')
         self.layers = [(name, img(name)) for name in LAYERS]

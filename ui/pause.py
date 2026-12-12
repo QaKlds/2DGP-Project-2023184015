@@ -7,12 +7,12 @@ from ui.menu import ButtonMenu, draw_at
 
 DIR = 'asset/pause'
 # 패널을 화면 가운데에 두고, 버튼 위치는 패널 왼쪽 위 기준
-BUTTONS = [('resume', (50, 116)), ('restart', (50, 212)), ('main_menu', (50, 308)), ('quit', (50, 404))]
+BUTTONS = [('resume', (50, 116)), ('sound', (50, 212)), ('restart', (50, 308)), ('main_menu', (50, 404)), ('quit', (50, 500))]
 
 
 class PauseMenu(ButtonMenu):
     """게임 중 ESC로 여는 일시정지 메뉴. 게임 화면 위에 어둡게 덮고 가운데에 패널을 그림.
-    handle_event가 'resume' / 'restart' / 'main_menu' / 'quit' 을 돌려줌 (ESC를 다시 누르면 'resume')"""
+    handle_event가 'resume' / 'sound' / 'restart' / 'main_menu' / 'quit' 을 돌려줌 (ESC를 다시 누르면 'resume')"""
     def __init__(self):
         self.panel = load_image(f'{DIR}/pause_panel.png')
         self.px = (WIDTH - self.panel.w) // 2

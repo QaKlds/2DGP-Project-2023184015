@@ -42,6 +42,7 @@ GUN_MUZZLE = (40, 46)          # 총알이 나오는 위치: 발 중앙에서 (�
 
 # 칼 공격이 적에게 닿는 프레임과 범위 (칼을 휘두르는 프레임만)
 SWORD_ACTIVE = {'sword': range(4, 7), 'jump_sword': range(4, 7)}
+STEP_FRAMES = (1, 4)           # 걷기 동작에서 발이 땅에 닿는 장 (발소리)
 SWORD_REACH = 75               # 몸 중앙에서 앞으로 닿는 거리 (px)
 SWORD_HEIGHT = 80              # 발에서 위로 닿는 높이 (px)
 
@@ -72,6 +73,8 @@ class Player:
         self.recoil = 0.0              # 총 반동으로 밀려나는 남은 시간
         self.prev_x, self.prev_y = x, y    # 이번 계산 직전 위치 (경사 속으로 어느 면을 넘어 들어왔는지 판단용)
         self.shots = []                # 이번에 쏜 총알 (x, y, 방향). 게임 루프가 가져가서 Bullet으로 만듦
+        self.sounds = []               # 이번에 낸 소리 이름 ('sword', 'gun', 'step', 'land_heavy'). 게임 루프가 가져가서 재생
+        self.step_frame = -1           # 걷기 동작에서 마지막으로 본 장 (발이 닿는 장에 처음 들어설 때만 발소리)
         self.cutscene = False          # 엔딩 중 (함정·적에 맞지 않고 얼지 않음)
         self.carrying = False          # 엔딩 뒤 공주를 안고 있음 (그림만 바뀌고 충돌·피격 범위는 그대로)
         self.set_state('idle')
@@ -197,6 +200,10 @@ class Player:
                     self.set_state('attack')
                 elif self.state == 'jump':
                     self.set_state('jump_attack')
+                else:
+                    return
+                if self.weapon == 'sword':
+                    self.sounds.append('sword')        # 칼을 휘두르기 시작할 때
             elif e.key == SDLK_x:
                 # 테스트용: 제자리에서 뒤로 넘어지기
                 if self.on_ground and self.state in ('idle', 'walk', 'land'):
@@ -217,6 +224,7 @@ class Player:
             self.frozen = max(0.0, self.frozen - dt)    # 얼어 있는 동안 동작 시간이 흐르지 않음
         else:
             self.t += dt
+        self.check_step()
         if self.frozen_pose:
             self.ice.update(dt, self, *self.ice_pos(0), self.wide_ice())   # 풀렸으면 (시간이 다 됐거나 맞아서) 그 자리에서 얼음이 깨짐
         self.invincible = max(0.0, self.invincible - dt)
@@ -298,6 +306,16 @@ class Player:
             return 1                                   # 땅이 왼쪽에만 있음 → 오른쪽으로 떨어짐
         return -1
 
+    def check_step(self):
+        """걷는 동작에서 발이 땅에 닿는 장(STEP_FRAMES)에 들어서면 발소리"""
+        if self.state != 'walk' or not self.on_ground or self.frozen > 0:
+            self.step_frame = -1
+            return
+        frame = self.anims['walk'].frame_at(self.t)
+        if frame != self.step_frame and frame in STEP_FRAMES:
+            self.sounds.append('step')
+        self.step_frame = frame
+
     def check_gun_fire(self):
         """총 공격 애니메이션이 발사 프레임에 닿으면 반동을 줌"""
         if self.weapon != 'gun' or self.fired or self.state not in ('attack', 'jump_attack'):
@@ -310,6 +328,7 @@ class Player:
             self.vy = RECOIL_VY
             mx, my = GUN_MUZZLE
             self.shots.append((self.x + self.facing * mx, self.y + my, self.facing))
+            self.sounds.append('gun')
             self.on_ground = False
 
     # 블록과의 충돌은 그 블록 쪽에서 다가왔을 때만 막음.
@@ -547,6 +566,7 @@ class Player:
                     # 최고 속도로 떨어지다 경사면에 닿음: 평지처럼 넘어지되, 누운 채로 경사면을 미끄러져 내려감
                     # (얼어 있으면 언 자세 그대로 미끄러짐)
                     self.set_state('down')
+                    self.sounds.append('land_heavy')
                 else:
                     self.set_state('slide')
             self.on_slope = up
@@ -661,6 +681,7 @@ class Player:
             # (얼어 있으면 넘어지지 않고 언 자세 그대로 내려앉음)
             self.recoil = 0.0
             self.set_state('fall_height')
+            self.sounds.append('land_heavy')
             # 넘어지는 애니메이션 동안 FALL_HEIGHT_SLIDE 만큼 뒤로 미끄러지다 멈추도록 (일정하게 감속)
             duration = self.anims['fall_height'].duration
             speed = 2 * FALL_HEIGHT_SLIDE / duration

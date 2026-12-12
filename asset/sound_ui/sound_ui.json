@@ -1,0 +1,90 @@
+{
+ "panel": [
+  512,
+  336
+ ],
+ "scale": 2,
+ "rows": [
+  {
+   "name": "master",
+   "label_y": 96,
+   "track": [
+    152,
+    92,
+    248,
+    20
+   ],
+   "fill_offset": [
+    2,
+    2
+   ],
+   "value_right": 456,
+   "value_y": 96,
+   "cursor": [
+    34,
+    92
+   ]
+  },
+  {
+   "name": "music",
+   "label_y": 148,
+   "track": [
+    152,
+    144,
+    248,
+    20
+   ],
+   "fill_offset": [
+    2,
+    2
+   ],
+   "value_right": 456,
+   "value_y": 148,
+   "cursor": [
+    34,
+    144
+   ]
+  },
+  {
+   "name": "effects",
+   "label_y": 200,
+   "track": [
+    152,
+    196,
+    248,
+    20
+   ],
+   "fill_offset": [
+    2,
+    2
+   ],
+   "value_right": 456,
+   "value_y": 200,
+   "cursor": [
+    34,
+    196
+   ]
+  }
+ ],
+ "back": {
+  "cursor": [
+   212,
+   270
+  ],
+  "cursor_right": [
+   288,
+   270
+  ],
+  "rect": [
+   208,
+   260,
+   94,
+   36
+  ]
+ },
+ "digit_cell": [
+  12,
+  16
+ ],
+ "digits": "0123456789%"
+}

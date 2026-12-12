@@ -148,3 +148,16 @@ MINE_FREEZE_TIME = FREEZE_TIME    # 얼음 구간 지뢰를 밟으면 얼어붙�
 PROJECTILE_LIFE = 6.0             # 투사체가 아무것도 안 맞고 사라지기까지 (초)
 
 SAVE_FILE = 'save.json'          # 일시정지 메뉴로 나가거나 창을 닫을 때 게임 상태를 저장하는 파일 (START 하면 이어서 함)
+
+# 소리 (asset/sound, 쓰는 곳은 asset/sound/sfx.json 참고). 볼륨은 0~128
+SOUND_DIR = 'asset/sound'
+BGM_VOLUME = 24                   # 배경음악 (시작화면·게임 중 같이 씀)
+SFX_VOLUME = {'sword': 36, 'gun': 38, 'step': 18, 'land_heavy': 41,
+              'bow': 38, 'gargoyle_fire': 36, 'laser_on': 28, 'laser_off': 34}
+LASER_LOOP_VOLUME = 22            # 레이저 발사 중 반복음 (계속 나는 소리라 조금 작게)
+SFX_FAR = 1080                    # 적·함정 소리: 화면에 보이는 것만, 플레이어와 이 거리(px)만큼 떨어지면
+SFX_FAR_SCALE = 0.4               #   이 비율까지 작아짐 (가까울수록 원래 크기)
+WIND_MAX_VOLUME = 34              # 떨어지는 바람 소리 최대 (넘어질 만큼 빠를 때)
+WIND_START_FALL = 6               # 가만히 이만큼(칸) 떨어진 속도부터 바람 소리가 나기 시작해 최고 낙하 속도에서 가장 큼
+SETTINGS_FILE = 'settings.json'    # 시작화면 SOUND 창에서 정한 볼륨 비율(MASTER/MUSIC/EFFECTS %)을 저장
+WIND_FADE_TIME = 0.3              # 착지하면 바람 소리가 이 시간(초) 동안 줄어들며 꺼짐

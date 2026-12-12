@@ -8,6 +8,7 @@ class Gargoyle(Shooter):
     """가고일 석상: 제자리에서 움직이지 않음. 플레이어가 멀면 그냥 석상처럼 가만히 있다가
     가까이 오면 입에 불을 모으고(예고) 플레이어가 있던 자리로 포물선 불덩이를 뱉음"""
     SHEET = 'asset/enemy/gargoyle_right.png'
+    SHOT_SOUND = 'gargoyle_fire'
     FOOT_ROW = 86
     SHOOT_ORIGIN = (73, 61)
     HALF_W, HEIGHT = 24, 70

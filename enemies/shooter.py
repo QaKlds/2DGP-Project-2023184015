@@ -9,17 +9,19 @@ GRASS = 2                    # 발을 타일 위쪽 잔디 속에 묻는 깊이 
 class Shooter(Enemy):
     """투사체를 쏘는 적의 공통 부분 (궁수·가고일·서리 마법사).
     대기 → 조준(예고 동작) → 발사 → 휴식 → 대기 를 반복. 몸에 닿으면 고블린처럼 넘어지며 밀려남.
-    쏜 투사체는 self.shots 에 담아 두면 게임 루프가 가져감"""
+    쏜 투사체는 self.shots, 낸 소리는 self.sounds 에 담아 두면 게임 루프가 가져감"""
     ROW_IDLE, ROW_AIM, ROW_SHOOT, ROW_DIE, ROW_RESPAWN = 0, 1, 2, 3, 4
     IDLE_FRAMES, IDLE_FPS, AIM_FRAMES, SHOOT_FRAMES = 4, 5, 4, 3
     FOOT_ROW = ORIGIN_FOOT       # 그림 속 발바닥 아래 끝 (원본 px)
     SHOOT_ORIGIN = (50, 50)      # 투사체가 나오는 자리 (오른쪽 보는 그림 기준 원본 px)
     HALF_W, HEIGHT = 15, 50      # 충돌 박스 (발 중앙 기준)
     AIM_TIME = REST_TIME = 1.0
+    SHOT_SOUND = None            # 쏠 때 내는 효과음 이름 (없으면 소리 없음)
 
     def __init__(self, col, row, facing):
         self.start_facing = facing
         self.shots = []
+        self.sounds = []         # 이번에 낸 효과음 이름 (게임 루프가 가져가서 재생)
         super().__init__((col + 0.5) * TILE, row * TILE)     # 발이 아래 칸 바닥 윗면에 닿게
 
     def reset(self):
@@ -32,6 +34,10 @@ class Shooter(Enemy):
 
     def hitbox(self):
         return self.x - self.HALF_W, self.y, self.x + self.HALF_W, self.y + self.HEIGHT
+
+    def sound_rect(self):
+        """소리가 나는 곳 (몸)"""
+        return self.hitbox()
 
     def draw_y(self):
         return self.y + (self.FOOT_ROW - 50 - GRASS) * SCALE
@@ -70,6 +76,8 @@ class Shooter(Enemy):
         elif self.act == 'aim':
             if self.act_t >= self.AIM_TIME:
                 self.fire(player)
+                if self.SHOT_SOUND:
+                    self.sounds.append(self.SHOT_SOUND)
                 self.set_act('shoot')
         elif self.act == 'shoot':
             if self.act_t >= self.SHOOT_FRAMES / SHOOT_FPS:

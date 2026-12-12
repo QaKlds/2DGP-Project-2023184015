@@ -1,3 +1,5 @@
+import random
+
 from pico2d import load_image
 
 from config import TILE, TILE_SRC, PLAYER_HALF_W, MOVING_SPEED, MOVING_PAUSE, MOVING_FAST_SPEED, MOVING_FAST_ROWS
@@ -9,7 +11,8 @@ ANIM_FPS = 4                            # 톱니가 돌고 화살표가 깜빡�
 class MovingPlatform:
     """움직이는 발판: 가로로 이어진 칸들이 한 덩어리로 정해진 범위를 왕복.
     axis = 'x'(좌우) / 'y'(위아래). lo~hi = 발판 왼쪽 아래 칸이 갈 수 있는 범위 (열 또는 줄 번호).
-    끝에 닿으면 MOVING_PAUSE 동안 멈췄다가 돌아섬. 위에 서 있는 플레이어를 함께 옮김"""
+    끝에 닿으면 MOVING_PAUSE 동안 멈췄다가 돌아섬. 위에 서 있는 플레이어를 함께 옮김.
+    새 판을 시작할 때는 start_random으로 범위 안 아무 자리에서 아무 방향으로 출발"""
     sheets = {}
 
     def __init__(self, c0, c1, row, axis, lo, hi, style, ice):
@@ -36,6 +39,19 @@ class MovingPlatform:
         self.home_y = self.y  # 엔딩 발판이 처음 놓인 높이 (아래쪽 끝)
         self.shuttle = None   # 엔딩 뒤: (아래 끝, 위 끝). 밟을 때마다 반대쪽 끝까지 한 번 움직임
         self.was_riding = False
+
+    def start_random(self):
+        """범위 안 무작위 자리·방향에서 출발 (태운 적도 같이 옮김). 엔딩 발판은 제자리"""
+        if self.is_ending_lift() or self.lo == self.hi:
+            return
+        pos = random.uniform(self.lo, self.hi)
+        if self.axis == 'x':
+            self.x = pos
+        else:
+            self.y = pos
+        self.dir = random.choice((1, -1))
+        for enemy, _ in self.riders:
+            self.place(enemy)
 
     def carry(self, enemy):
         """발판 위에 서 있는 적을 태움: 발판을 따라 움직이고, 리스폰도 발판 위 그 자리에서 함"""
