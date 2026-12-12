@@ -1,3 +1,6 @@
+import os
+import sys
+
 from pico2d import *
 import pico2d.pico2d
 from sdl2 import SDL_SetWindowFullscreen, SDL_WINDOW_FULLSCREEN_DESKTOP, SDL_RenderSetLogicalSize
@@ -495,4 +498,6 @@ def main():
 
 
 if __name__ == '__main__':
+    if getattr(sys, 'frozen', False):
+        os.chdir(os.path.dirname(sys.executable))    # exe로 실행: asset·저장 파일을 exe 옆 폴더에서 찾음
     main()

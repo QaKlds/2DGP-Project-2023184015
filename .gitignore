@@ -4,3 +4,8 @@ CLAUDE.local.md
 git-audit-report.html
 save.json
 settings.json
+
+# exe 빌드 결과
+build/
+dist/
+*.spec
